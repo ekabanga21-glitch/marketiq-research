@@ -1,9 +1,9 @@
-import { SignIn, SignUp } from "@clerk/react";
+import { SignIn } from "@clerk/react";
 import { Lock, ShieldCheck } from "lucide-react";
 
-function AuthLayout({ eyebrow, note, children, testId }) {
+export function SignInPage() {
   return (
-    <div className="flex min-h-screen bg-mq-bg text-mq-text" data-testid={testId}>
+    <div className="flex min-h-screen bg-mq-bg text-mq-text" data-testid="sign-in-page">
       <aside className="hidden w-[420px] shrink-0 flex-col justify-between border-r border-mq-line bg-mq-sidebar p-10 lg:flex">
         <div>
           <div className="flex items-center gap-2">
@@ -23,29 +23,13 @@ function AuthLayout({ eyebrow, note, children, testId }) {
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-10">
         <div className="max-w-[400px] text-center">
-          <p className="mq-eyebrow">{eyebrow}</p>
-          <p className="mt-2 text-xs text-mq-muted" data-testid="auth-owner-notice">{note}</p>
+          <p className="mq-eyebrow">Owner authentication</p>
+          <p className="mt-2 text-xs text-mq-muted" data-testid="auth-owner-notice">
+            Registration is closed. Forgotten your password? Use “Forgot password” after entering your email.
+          </p>
         </div>
-        {children}
+        <SignIn routing="path" path="/sign-in" />
       </main>
     </div>
-  );
-}
-
-export function SignInPage() {
-  return (
-    <AuthLayout testId="sign-in-page" eyebrow="Owner authentication"
-      note="Owner access only. Public registration is closed — any account other than the configured owner is denied by the server.">
-      <SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" withSignUp />
-    </AuthLayout>
-  );
-}
-
-export function SignUpPage() {
-  return (
-    <AuthLayout testId="sign-up-page" eyebrow="First-time owner setup"
-      note="Only the configured owner email can use this workspace. Accounts created with any other email are refused access.">
-      <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
-    </AuthLayout>
   );
 }

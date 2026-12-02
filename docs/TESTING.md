@@ -16,6 +16,7 @@ curl -H "Authorization: Bearer $T" $REACT_APP_BACKEND_URL/api/me
 The QA email is listed in `PREVIEW_TEST_EMAILS`, which is ignored in production. A non-listed email (e.g. `intruder+clerk_test@example.com`) must receive 403.
 
 ## Owner verification (you)
-1. Open the preview URL → you land on the sign-in page.
-2. First time: choose "Sign up", use ekabanga21@gmail.com, create your own password, verify the emailed code.
-3. You land in the Overview. Any other email reaches an "Access denied" screen.
+1. Open the preview URL → sign-in page (no sign-up link; `/sign-up` redirects to `/sign-in`).
+2. Sign in with ekabanga21@gmail.com and your password.
+3. Check the market-hours strip, Overview, Data Sources legend, API Usage and Settings.
+4. Sign out from the user menu; reopening the app returns to sign-in.

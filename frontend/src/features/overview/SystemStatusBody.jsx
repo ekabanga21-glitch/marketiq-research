@@ -21,6 +21,7 @@ export function SystemStatusBody() {
         <Stat label="Environment" value={status?.environment || "—"} testId="system-environment" />
         <Stat label="Providers enabled" value={status ? status.providers_enabled : "—"} testId="system-providers-enabled" />
         <Stat label="Migrations" value={status ? status.migrations_applied.length : "—"} testId="system-migrations" />
+        <Stat label="Registration" value={status?.registration || "—"} testId="system-registration" />
         <div className="col-span-2">
           <Stat label="Server time" value={status ? formatTimestamp(status.server_time, timeZone, undefined, { second: "2-digit" }) : "—"} testId="system-server-time" />
         </div>

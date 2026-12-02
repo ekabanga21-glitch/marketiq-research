@@ -134,3 +134,53 @@ def test_private_endpoints_require_auth(path):
 def test_security_headers():
     r = httpx.get(API + "/health")
     assert r.headers["x-frame-options"] == "DENY" and "nosniff" in r.headers["x-content-type-options"]
+
+
+# --- Market hours (deterministic, fixed instants) ---
+from marketiq.markets.hours import MARKETS, market_status
+
+MK = {m.id: m for m in MARKETS}
+
+
+def at(s):
+    return datetime.fromisoformat(s).replace(tzinfo=timezone.utc)
+
+
+def test_ny_regular_after_dst_and_premarket():
+    assert market_status(MK["new_york"], at("2026-03-09T13:45:00"))["status"] == "open"  # 09:45 EDT
+    pre = market_status(MK["new_york"], at("2026-03-09T12:00:00"))
+    assert pre["status"] == "extended" and pre["session_label"] == "Pre-market"
+    assert pre["next_event"]["at"].startswith("2026-03-09T13:30")
+
+
+def test_ny_holiday_weekend_and_half_day():
+    xmas = market_status(MK["new_york"], at("2026-12-25T15:00:00"))
+    assert xmas["status"] == "closed" and "Christmas" in xmas["closed_reason"]
+    sat = market_status(MK["new_york"], at("2026-12-05T15:00:00"))
+    assert sat["closed_reason"] == "Weekend" and sat["next_event"]["at"].startswith("2026-12-07T14:30")
+    half = market_status(MK["new_york"], at("2026-11-27T17:00:00"))
+    assert half["early_close"] and half["next_event"]["type"] == "close" and half["next_event"]["at"].startswith("2026-11-27T18:00")
+
+
+def test_tokyo_lunch_break_and_afternoon():
+    lunch = market_status(MK["tokyo"], at("2026-12-03T02:45:00"))  # 11:45 JST
+    assert lunch["status"] == "break" and lunch["next_event"]["at"].startswith("2026-12-03T03:30")
+    aft = market_status(MK["tokyo"], at("2026-12-03T04:00:00"))
+    assert aft["status"] == "open" and aft["session_label"] == "Afternoon session"
+
+
+def test_london_auction_and_christmas_eve_early_close():
+    auction = market_status(MK["london"], at("2026-12-02T16:32:00"))
+    assert auction["status"] == "extended" and auction["session_label"] == "Closing auction"
+    eve = market_status(MK["london"], at("2026-12-24T10:00:00"))
+    assert eve["early_close"] and eve["next_event"]["at"].startswith("2026-12-24T12:30")
+
+
+# --- Registration closed ---
+def test_proxy_signup_rejected():
+    r = httpx.post(API + "/__clerk/v1/client/sign_ups", data={"email_address": "x@example.com"})
+    assert r.status_code == 403 and "registration_closed" in r.text
+
+
+def test_signup_page_has_no_backend_route():
+    assert httpx.post(API + "/sign-up").status_code in (404, 405)

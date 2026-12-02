@@ -45,6 +45,15 @@ class SlidingWindowLimiter:
         return True, 0
 
 
+class RegistrationBlockMiddleware(BaseHTTPMiddleware):
+    """Production relay: reject Clerk sign-up calls outright (owner sign-in, reset and sign-out unaffected)."""
+
+    async def dispatch(self, request: Request, call_next):
+        if request.url.path.startswith(f"{CLERK_PROXY_PREFIX}/v1/client/sign_ups"):
+            return JSONResponse({"errors": [{"code": "registration_closed", "message": "Registration is closed"}]}, status_code=403)
+        return await call_next(request)
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)

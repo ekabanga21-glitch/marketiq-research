@@ -2,7 +2,7 @@
 
 | # | Item | Impact | Plan |
 |---|---|---|---|
-| 1 | Clerk's sign-up page can create an account for any email | Such accounts are refused (403) by the backend and audit-logged; no data is exposed | Accepted; owner needs sign-up once |
+| 1 | Registration closed (owner account created 2026-12-02) | Sign-up UI removed; Clerk allowlist restricts sign-up to owner email(s); production relay rejects sign-up calls (403); backend refuses any non-owner | Done |
 | 2 | Frontend is JavaScript, not TypeScript | Spec preference partly unmet | Introduce TS for new modules if build setup allows |
 | 3 | MongoDB instead of PostgreSQL | Platform constraint | Unique indexes + migrations emulate relational guarantees |
 | 4 | Rate limiter is in-memory, per backend process | Resets on restart | Adequate for single user |
@@ -10,4 +10,8 @@
 | 6 | No external data collected | All market widgets show MISSING | By design until Phases 2/4 |
 | 7 | Production database backup options not yet confirmed | Risk of data loss before Phase 8 | Confirm at first deployment |
 | 8 | `PREVIEW_TEST_EMAILS` QA identity exists in the preview environment only | Ignored in production | Remove from preview before go-live if desired |
-| 9 | Global historical prices require a paid source | Phase 4–5 blocker | See `PRICE_HISTORY_RESEARCH.md` |
+| 9 | Global historical prices require a paid source | Phase 4–5 blocker | Deferred by owner; see `PRICE_HISTORY_RESEARCH.md` |
+| 10 | Market-hours strip is schedule-based (exchange_calendars) | Unscheduled halts/closures not reflected; NYSE extended hours shown as generic 04:00–20:00 ET; future ad-hoc holidays depend on library updates | Labelled "Scheduled hours" in UI |
+| 11 | Signed-out session tokens remain valid until expiry (~60 s Clerk default) | Small window | Revisit in Phase 8 security review |
+| 12 | Rate limiter keys on first X-Forwarded-For value | Spoofable behind ingress | Revisit in Phase 8 |
+| 13 | ChatGPT model/key choice for AI integration not yet answered | AI not connected | Ask again when Phase 3 starts |

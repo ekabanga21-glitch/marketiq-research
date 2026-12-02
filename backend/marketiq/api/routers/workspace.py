@@ -8,6 +8,8 @@ from pydantic import BaseModel, field_validator
 
 from marketiq.audit import AuditEntry, Notification, audit
 from marketiq.auth.owner import require_owner
+from marketiq.auth.registration import state as registration_state
+from marketiq.markets.hours import all_markets
 from marketiq.core.config import APP_VERSION, CURRENT_PHASE, environment
 from marketiq.core.db import db
 from marketiq.core.models import utcnow
@@ -135,7 +137,13 @@ async def system_status(owner: dict = Depends(require_owner)):
         "last_data_update": None, "data_status": "missing",
         "data_status_note": "No market or news data is collected in Phase 1.",
         "providers_enabled": enabled, "migrations_applied": migrations, "server_time": utcnow().isoformat(),
+        "registration": registration_state["registration"], "registration_detail": registration_state["detail"],
     }
+
+
+@router.get("/markets/hours")
+async def market_hours(owner: dict = Depends(require_owner)):
+    return all_markets(utcnow())
 
 
 @router.get("/audit")

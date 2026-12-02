@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Sidebar } from "@/app/Sidebar";
 import { TopBar } from "@/app/TopBar";
+import { MarketHoursStrip } from "@/app/MarketHoursStrip";
 import { CommandPalette } from "@/app/CommandPalette";
 import { DisclaimerBanner, DemoModeBanner } from "@/app/Banners";
 import { NAV_ITEMS } from "@/app/navigation";
@@ -41,6 +42,7 @@ export default function AppShell() {
         <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onNavigate={() => setMobileOpen(false)} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onToggleSidebar={toggleSidebar} onOpenSearch={() => setPaletteOpen(true)} />
+          <MarketHoursStrip />
           <main className="mq-shell-main flex-1 overflow-y-auto px-4 py-5 md:px-6" data-testid="workspace-main">
             <Routes>
               <Route index element={<OverviewPage />} />

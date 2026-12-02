@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — Phase 1 approved enhancements (2026-12-02)
+- Market-hours strip (New York, London, Tokyo): local time, scheduled status, session (pre-market/after-hours, auctions, lunch break), next open/close, early-close flag; exchange_calendars (holidays, DST, half-days); extensible market registry; `GET /api/markets/hours`.
+- Registration closed: sign-up UI removed (`/sign-up` → `/sign-in`), Clerk sign-up link hidden, Clerk allowlist applied at backend startup, production Clerk relay rejects `/v1/client/sign_ups` with 403, registration state shown in System Status.
+- Owner recovery: Clerk "Forgot password" + server-only `backend/scripts/owner_recovery.py`.
+- Post-review fixes: query cache cleared on sign-out; Settings saves only changed fields and has a retry state; owner email re-verified every 15 minutes; log redaction no longer breaks access-log formatting.
+- Historical price provider comparative assessment (deferred decision).
+
 ## 0.1.0 — Phase 1: Application foundation (2026-12-02)
 - Owner-only sign-in (Emergent-managed Clerk, email + password) with server-side owner verification and audit logging.
 - Workspace shell: collapsible three-section sidebar, command palette (Ctrl/⌘K), notification center, dark/light themes, user menu, last-data-update indicator, live clock in owner time zone, disclaimer strip, demo-mode banner.

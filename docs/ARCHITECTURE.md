@@ -19,8 +19,9 @@
 Browser → Clerk session token (`Authorization: Bearer`) → FastAPI → `require_user` (JWT verified against Clerk JWKS) → `require_owner` (verified email must be in `OWNER_EMAIL`; result cached in `owner_identity`) → router → MongoDB.
 
 ## Security model
-- Single owner: identity verified server-side on every private request. Non-owner accounts receive 403 and are audit-logged.
-- Clerk technically allows account creation on the sign-up page (needed once for the owner). Every non-owner account is refused by the backend, so public registration is effectively closed.
+- Single owner: identity verified server-side on every private request (re-checked against Clerk at least every 15 minutes). Non-owner accounts receive 403 and are audit-logged.
+- Registration closed in three layers: no sign-up UI; Clerk allowlist (sign-up restricted to `OWNER_EMAIL`, applied at startup by `auth/registration.py`); production relay blocks `/api/__clerk/v1/client/sign_ups` (403).
+- Market hours: `marketiq/markets/hours.py` derives scheduled status from `exchange_calendars` (no paid API); add exchanges by appending to `MARKETS`.
 - CORS restricted to `CORS_ORIGINS`; no credentials mode (bearer tokens only).
 - Rate limiting: per-IP sliding window (reads/writes separately), 429 with `Retry-After`.
 - Security headers on all API responses (CSP `default-src 'none'`, `X-Frame-Options: DENY`, HSTS, nosniff, no-store, noindex).

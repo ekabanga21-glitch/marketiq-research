@@ -8,7 +8,9 @@ from starlette.middleware.cors import CORSMiddleware
 from marketiq.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS
 from marketiq.core.logging import configure_logging
 from marketiq.core.db import client, db, ensure_indexes
-from marketiq.core.security import RateLimitMiddleware, SecurityHeadersMiddleware
+from marketiq.core.security import RateLimitMiddleware, RegistrationBlockMiddleware, SecurityHeadersMiddleware
+from marketiq.auth.registration import close_registration
+from starlette.concurrency import run_in_threadpool
 from marketiq.migrations.runner import run_migrations
 from marketiq.api import api_router
 
@@ -24,6 +26,7 @@ app.include_router(api_router)
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(RegistrationBlockMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -37,6 +40,7 @@ app.add_middleware(
 async def _bootstrap():
     await ensure_indexes(db)
     await run_migrations(db)
+    await run_in_threadpool(close_registration)
 
 
 @app.on_event("startup")

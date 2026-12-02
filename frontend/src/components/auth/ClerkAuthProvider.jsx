@@ -5,11 +5,13 @@ import { dark } from "@clerk/ui/themes";
 import { useTheme } from "@/context/ThemeContext";
 
 // Brand Clerk here once: it styles sign-in, sign-up and the user menu.
+// Registration is closed: hide Clerk's "Sign up" footer link everywhere.
+const elements = { footerAction: { display: "none" } };
 const baseVariables = { colorPrimary: "#3B82F6", fontFamily: "IBM Plex Sans, sans-serif", borderRadius: "4px" };
 const appearanceFor = (theme) =>
   theme === "dark"
-    ? { theme: dark, variables: { ...baseVariables, colorBackground: "#141F2E", colorInput: "#0E1724" }, captcha: { theme: "dark" } }
-    : { variables: { ...baseVariables, colorPrimary: "#2563EB" } };
+    ? { theme: dark, elements, variables: { ...baseVariables, colorBackground: "#141F2E", colorInput: "#0E1724" }, captcha: { theme: "dark" } }
+    : { elements, variables: { ...baseVariables, colorPrimary: "#2563EB" } };
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -48,9 +50,7 @@ export default function ClerkAuthProvider({ children }) {
       routerPush={(to) => navigate(to)}
       routerReplace={(to) => navigate(to, { replace: true })}
       signInUrl="/sign-in"
-      signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/"
-      signUpFallbackRedirectUrl="/"
       afterSignOutUrl="/"
     >
       {children}
