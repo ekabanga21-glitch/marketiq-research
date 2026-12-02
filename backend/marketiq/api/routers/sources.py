@@ -36,6 +36,10 @@ def _status(enabled: bool, key_ok: bool, phase: int) -> str:
 
 async def _rows() -> list[dict]:
     configs = {c["provider_id"]: c for c in await db.provider_configs.find({}, {"_id": 0}).to_list(100)}
+    health = {h["_id"]: h for h in await db.collection_state.aggregate([
+        {"$sort": {"last_attempt": -1}},
+        {"$group": {"_id": "$provider", "last_success": {"$max": "$last_success"}, "errors": {"$sum": {"$cond": [{"$ifNull": ["$last_error", False]}, 1, 0]}},
+                    "last_error": {"$first": "$last_error"}}}]).to_list(50)}
     rows = []
     for p in PROVIDERS:
         cfg = configs.get(p.id, {})
@@ -46,6 +50,8 @@ async def _rows() -> list[dict]:
             "daily_request_limit": cfg.get("daily_request_limit", p.default_daily_request_limit),
             "status": _status(enabled, key_ok, p.planned_phase),
             "updated_at": cfg["updated_at"].isoformat() + "Z" if cfg.get("updated_at") else None,
+            "last_success": health[p.id]["last_success"].isoformat() + "Z" if health.get(p.id, {}).get("last_success") else None,
+            "targets_with_errors": health.get(p.id, {}).get("errors", 0), "last_error": health.get(p.id, {}).get("last_error"),
         })
     return rows
 

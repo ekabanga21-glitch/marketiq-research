@@ -38,7 +38,9 @@ function ProviderRow({ row, onSave }) {
         <p className="mt-1 max-w-sm text-xs leading-relaxed text-mq-muted">{row.coverage}</p>
         <p className="mt-1 text-[11px] text-mq-muted"><span className="text-mq-text">Regions:</span> {row.regions}</p>
       </td>
-      <td className="px-3 py-2.5 text-xs text-mq-muted"><p>{row.freshness}</p><p className="mq-num mt-1 text-[11px] text-mq-text">{row.rate_limit}</p></td>
+      <td className="px-3 py-2.5 text-xs text-mq-muted"><p>{row.freshness}</p><p className="mq-num mt-1 text-[11px] text-mq-text">{row.rate_limit}</p>
+        <p className="mt-1 text-[11px]" data-testid={`provider-health-${row.id}`}>Last success: {row.last_success ? row.last_success.slice(0, 16).replace("T", " ") + " UTC" : "never"}{row.targets_with_errors ? ` · ${row.targets_with_errors} target(s) with errors` : ""}</p>
+        {row.last_error && <p className="text-[11px] text-mq-neg">Last error: {row.last_error}</p>}</td>
       <td className="px-3 py-2.5 text-xs text-mq-muted"><p>{row.licensing}</p><p className="mt-1 text-[11px]">{row.deployment_notes}</p></td>
       <td className="mq-num px-3 py-2.5 text-xs">{row.cost}</td>
       <td className="px-3 py-2.5">
@@ -113,7 +115,7 @@ export default function DataSourcesPage() {
           <p className="mq-eyebrow">System · Data Sources</p>
           <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Data-source registry</h1>
           <p className="mt-1 max-w-3xl text-xs text-mq-muted">
-            Coverage, freshness, limits, licensing and cost for each provider (verified {rows[0]?.last_verified || "—"}). Activation is manual and recorded, but no external data is collected in Phase {data?.current_phase ?? 1}.
+            Coverage, freshness, limits, licensing and cost for each provider (verified {rows[0]?.last_verified || "—"}). Activation is manual and recorded; collection runs only on schedule or when you press Collect now, within each provider's daily limit.
           </p>
         </div>
         <Button variant="secondary" size="sm" className="h-8 text-xs" onClick={exportCsv} data-testid="data-sources-export-csv"><Download className="mr-1.5 h-3.5 w-3.5" />Export CSV</Button>

@@ -17,7 +17,17 @@ async def m0001_provider_configs(database):
         )
 
 
-MIGRATIONS = [("0001_provider_configs", m0001_provider_configs), ("0002_news_provider_configs", m0001_provider_configs)]
+async def m0003_phase4_providers(database):
+    await m0001_provider_configs(database)
+    # Owner-authorized Phase 4 sources (collection still requires each key to be configured).
+    for pid in ("fred", "eodhd", "alpha_vantage", "imf", "finnhub"):
+        await database.provider_configs.update_one({"provider_id": pid}, {"$set": {"enabled": True, "updated_at": utcnow()}})
+    for pid, limit in (("eodhd", 18), ("alpha_vantage", 20), ("fred", 1500)):
+        await database.provider_configs.update_one({"provider_id": pid}, {"$set": {"daily_request_limit": limit}})
+
+
+MIGRATIONS = [("0001_provider_configs", m0001_provider_configs), ("0002_news_provider_configs", m0001_provider_configs),
+              ("0003_phase4_providers", m0003_phase4_providers)]
 
 
 async def run_migrations(database) -> list[str]:

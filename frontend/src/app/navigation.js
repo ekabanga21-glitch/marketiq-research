@@ -3,7 +3,7 @@ import {
   Search, ListChecks, Sparkles, Network, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
 } from "lucide-react";
 
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 export const NAV_SECTIONS = [
   {

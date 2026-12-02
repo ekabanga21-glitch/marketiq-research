@@ -14,8 +14,12 @@ import ApiUsagePage from "@/features/usage/ApiUsagePage";
 import SettingsPage from "@/features/settings/SettingsPage";
 import NewsCenterPage from "@/features/news/NewsCenterPage";
 import ThemesPage from "@/features/themes/ThemesPage";
+import MarketsPage from "@/features/markets/MarketsPage";
+import SectorsPage from "@/features/markets/SectorsPage";
+import MacroPage from "@/features/markets/MacroPage";
+import CalendarPage from "@/features/markets/CalendarPage";
 
-const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();

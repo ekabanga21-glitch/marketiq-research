@@ -81,7 +81,7 @@ def test_migrations_idempotent(tdb):
         second = await run_migrations(tdb)
         return first, second, await tdb.provider_configs.count_documents({})
     first, second, count = run(go())
-    assert first == ["0001_provider_configs", "0002_news_provider_configs"] and second == [] and count >= 10
+    assert first == ["0001_provider_configs", "0002_news_provider_configs", "0003_phase4_providers"] and second == [] and count >= 10
 
 
 class FakeFinnhub(ProviderAdapter):
@@ -99,6 +99,7 @@ def test_adapter_retry_tracking_and_suspension(tdb):
 
     async def go():
         await run_migrations(tdb)
+        await tdb.provider_configs.update_one({"provider_id": "finnhub"}, {"$set": {"enabled": False}})
         adapter = FakeFinnhub(tdb, transport=httpx.MockTransport(handler))
         with pytest.raises(ProviderSuspended):
             await adapter.get_json("/x")  # deactivated by default

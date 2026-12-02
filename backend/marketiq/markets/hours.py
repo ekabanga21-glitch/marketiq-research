@@ -3,10 +3,9 @@
 Status is derived from published schedules — it is not verified against live exchange feeds.
 Add an exchange by appending a MarketDefinition.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from functools import lru_cache
-from typing import Optional
+from functools import cache
 
 import exchange_calendars as xc
 import pandas as pd
@@ -69,12 +68,12 @@ class Segment:
     end: pd.Timestamp
 
 
-@lru_cache(maxsize=None)
+@cache
 def calendar(mic: str):
     return xc.get_calendar(mic)
 
 
-def _holiday_name(cal, day: pd.Timestamp) -> Optional[str]:
+def _holiday_name(cal, day: pd.Timestamp) -> str | None:
     names = cal.regular_holidays.holidays(day, day, return_name=True)
     return str(names.iloc[0]) if len(names) else None
 
@@ -92,7 +91,7 @@ def _segments(defn: MarketDefinition, cal, session: pd.Timestamp) -> list[Segmen
     return segs
 
 
-def _iso(ts) -> Optional[str]:
+def _iso(ts) -> str | None:
     return None if ts is None or pd.isna(ts) else pd.Timestamp(ts).tz_convert("UTC").isoformat()
 
 

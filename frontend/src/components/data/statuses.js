@@ -1,4 +1,4 @@
-import { Radio, Clock, CalendarCheck, History, AlertTriangle, CircleSlash, FlaskConical, Shuffle } from "lucide-react";
+import { Radio, Clock, CalendarCheck, History, AlertTriangle, CircleSlash, FlaskConical, Shuffle, Ban, Calculator, TrendingUp } from "lucide-react";
 
 export const DATA_STATUSES = {
   live: { label: "Live", icon: Radio, tone: "text-emerald-500 border-emerald-500/40 bg-emerald-500/10",
@@ -18,6 +18,15 @@ export const DATA_STATUSES = {
   proxy: { label: "Proxy", icon: Shuffle, tone: "text-cyan-500 border-cyan-500/40 bg-cyan-500/10",
     description: "An instrument used to represent another (e.g. SPY for the S&P 500, GLD for gold). Shown as \"Proxy for X via Y\"; results can differ through fees, tracking error, trading hours and currency." },
 };
+
+Object.assign(DATA_STATUSES, {
+  unavailable: { label: "Unavailable", icon: Ban, tone: "text-slate-400 border-slate-400/40 bg-slate-400/10",
+    description: "Not available on the configured provider plans (verified). Shown as unavailable rather than substituted." },
+  estimated: { label: "Estimated", icon: Calculator, tone: "text-orange-400 border-orange-400/40 bg-orange-400/10",
+    description: "Derived or estimated value with a documented method — not an observed data point." },
+  forecast: { label: "Forecast", icon: TrendingUp, tone: "text-violet-400 border-violet-400/40 bg-violet-400/10",
+    description: "Official institutional projection (e.g. IMF). Not an actual observation, not economist consensus and not market-implied." },
+});
 
 export const PROVIDER_STATUSES = {
   disabled: { label: "Disabled", tone: "text-slate-400 border-slate-400/40 bg-slate-400/10" },
