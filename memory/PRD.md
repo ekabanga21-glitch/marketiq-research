@@ -81,3 +81,8 @@ News engine implemented (official RSS live, Finnhub adapter awaiting key), News 
 - Pending: Phase 3 live OpenAI validation (owner credits). Sector ETF + gold/silver history fill via EODHD rotation.
 - Backlog (Phase 4 review): calendar reconciliation of removed dates, custom date ranges, keyboard row selection, URL-persisted views, market-data freshness in top bar, nested job failure status, IMF actual/forecast designation, quote as-of freshness.
 - Phase 5 not started.
+
+## 2026-12-02 — Phase 5 complete (v0.5.0)
+Asset Explorer, SEC EDGAR statements/ratios/valuation, Finnhub profile/earnings/company news, watchlists, ETF manual data, bond calculator, comparison, hypothetical model portfolios. Report: docs/PHASE5_COMPLETION_REPORT.md. Post-review fixes: portfolio weights+cash must equal 100%, quarterly EPS/share averages no longer derived from YTD, missing short-term debt no longer treated as 0, bond maturity must be whole coupon periods.
+Open review points: preview QA identity (PREVIEW_TEST_EMAILS) has owner access in preview by design (never in live); other smaller review suggestions in iteration_7 report.
+Next: wait for explicit Phase 6 authorization. Phase 3 live OpenAI validation still deferred.

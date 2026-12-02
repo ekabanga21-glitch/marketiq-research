@@ -51,15 +51,15 @@ def ratios(stmts: dict, sic=None) -> dict:
         gp = g("gross_profit") if g("gross_profit") is not None else (rev - g("cost_of_revenue") if rev is not None and g("cost_of_revenue") is not None else None)
         ocf, capex = g("operating_cash_flow"), g("capex")
         fcf = ocf - capex if ocf is not None and capex is not None else None
-        debt = (g("short_term_debt") or 0) + g("long_term_debt") if g("long_term_debt") is not None else None
+        debt = g("short_term_debt") + g("long_term_debt") if g("long_term_debt") is not None and g("short_term_debt") is not None else None
         da = g("depreciation_amortization")
         ebitda = oi + da if oi is not None and da is not None else None
         tax_rate = div(g("income_tax"), g("pretax_income"))
         tax_rate = tax_rate if isinstance(tax_rate, float) and 0 <= tax_rate <= 0.5 else None
         invested = avg(stmts, "equity", p, prev)
         prev_debt = None
-        if prev and _v(stmts, "long_term_debt", prev) is not None:
-            prev_debt = (_v(stmts, "short_term_debt", prev) or 0) + _v(stmts, "long_term_debt", prev)
+        if prev and _v(stmts, "long_term_debt", prev) is not None and _v(stmts, "short_term_debt", prev) is not None:
+            prev_debt = _v(stmts, "short_term_debt", prev) + _v(stmts, "long_term_debt", prev)
         avg_ic = (invested + (debt + prev_debt) / 2 - avg(stmts, "cash", p, prev)) if invested is not None and debt is not None and prev_debt is not None and avg(stmts, "cash", p, prev) is not None else None
         r = {"gross_margin": div(gp, rev), "operating_margin": div(oi, rev), "net_margin": div(ni, rev), "fcf_margin": div(fcf, rev), "free_cash_flow": fcf,
              "revenue_growth": growth(rev, _v(stmts, "revenue", prev)) if prev else None,
@@ -89,7 +89,7 @@ def valuation(stmts: dict, price: float | None, shares: float | None, sic=None) 
     r = ratios(stmts, sic)[p]
     g = lambda m: _v(stmts, m, p)  # noqa: E731
     mcap = price * shares
-    debt = (g("short_term_debt") or 0) + g("long_term_debt") if g("long_term_debt") is not None else None
+    debt = g("short_term_debt") + g("long_term_debt") if g("long_term_debt") is not None and g("short_term_debt") is not None else None
     ev = mcap + debt - g("cash") if debt is not None and g("cash") is not None and not industry_type(sic) else None
     ebit, ebitda, fcf = g("operating_income"), r["ebitda"], r["free_cash_flow"]
     return {"available": True, "fiscal_period": p, "market_cap": mcap, "enterprise_value": ev if ev is not None else ("N/A for industry" if industry_type(sic) else None),
@@ -104,6 +104,8 @@ def valuation(stmts: dict, price: float | None, shares: float | None, sic=None) 
 # ---------- Plain-vanilla fixed-rate bonds (settlement assumed on a coupon date; no accrued interest) ----------
 def bond_cashflows(face, coupon_rate, freq, years, redemption=None):
     n = round(years * freq)
+    if abs(years * freq - n) > 1e-6:
+        raise ValueError("Maturity must fall on a coupon date (whole number of coupon periods); broken periods and accrued interest are not supported")
     if n < 1:
         raise ValueError("Maturity must be at least one coupon period after settlement")
     c = face * coupon_rate / 100 / freq

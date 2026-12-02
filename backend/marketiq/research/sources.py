@@ -64,6 +64,9 @@ def _pick(facts: list[dict], kind: str, annual: bool) -> dict:
     return out
 
 
+NON_ADDITIVE = {"eps_basic", "eps_diluted", "shares_basic", "shares_diluted"}
+
+
 def _derived_quarters(facts: list[dict]) -> dict:
     """Standalone quarter = YTD(end) − YTD(previous end) sharing the same fiscal-year start (cash-flow style reporting)."""
     by_start: dict = {}
@@ -90,7 +93,7 @@ def statements(companyfacts: dict, annual: bool, limit: int) -> dict:
             if not facts:
                 continue
             picked = _pick(facts, kind, annual)
-            if not annual and kind == D:
+            if not annual and kind == D and m not in NON_ADDITIVE:
                 picked = {**_derived_quarters(facts), **picked}
             for e, f in picked.items():  # higher-priority concept wins per period; others fill periods it lacks
                 metrics.setdefault(m, {}).setdefault(e, {"value": f["val"], "concept": c, "accn": f.get("accn"), "form": f.get("form"),

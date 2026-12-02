@@ -355,6 +355,15 @@ class Position(BaseModel):
     current_value: Optional[float] = Field(default=None, ge=0)
 
 
+def _check_weights(body):
+    total = body.cash_weight + sum(p.target_weight for p in body.positions)
+    if abs(total - 100) > 0.01:
+        raise HTTPException(422, f"Target weights plus cash must equal 100% (currently {total:.2f}%)")
+    ids = [p.instrument_id for p in body.positions]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(422, "Each instrument may appear only once")
+
+
 class PortfolioIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     base_currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
@@ -372,6 +381,7 @@ async def list_portfolios(owner: dict = Depends(require_owner)):
 
 @router.post("/portfolios")
 async def create_portfolio(body: PortfolioIn, owner: dict = Depends(require_owner)):
+    _check_weights(body)
     for p in body.positions:
         await resolve(p.instrument_id)
     res = await db.model_portfolios.insert_one({**body.model_dump(), "created_at": utcnow(), "deleted_at": None})
@@ -380,6 +390,7 @@ async def create_portfolio(body: PortfolioIn, owner: dict = Depends(require_owne
 
 @router.put("/portfolios/{pid}")
 async def update_portfolio(pid: str, body: PortfolioIn, owner: dict = Depends(require_owner)):
+    _check_weights(body)
     for p in body.positions:
         await resolve(p.instrument_id)
     await db.model_portfolios.update_one({"_id": _oid(pid), "deleted_at": None}, {"$set": {**body.model_dump(), "updated_at": utcnow()}})
