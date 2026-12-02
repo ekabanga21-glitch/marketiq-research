@@ -31,7 +31,7 @@ function SeriesDetail({ id }) {
       <p className="text-[11px] text-mq-muted">{r.units} · {r.frequency} · {r.seasonal_adjustment} · {r.country} · FRED {r.id}{r.release_name ? ` · release: ${r.release_name}` : ""}</p>
       <div className="flex gap-1">{[1, 5, 10, 25].map((y) => <button key={y} type="button" onClick={() => setYears(y)} className={`h-6 rounded-[3px] px-2 font-mono text-[10px] ${years === y ? "bg-mq-accent text-white" : "text-mq-muted hover:bg-mq-hover"}`} data-testid={`macro-years-${y}`}>{y}Y</button>)}</div>
       {data.series.length > 1 ? <LineSeries data={data.series.map(([d, v]) => ({ date: d, value: v }))} keys={["value"]} names={{ value: r.units_short }} /> : <p className="text-xs text-mq-muted">No stored observations.</p>}
-      <p className="text-[10px] text-mq-muted">Observation date = reference period. Published (first appeared in current vintage): {r.published_at || "n/a"} · retrieved {r.retrieved_at ? formatTimestamp(r.retrieved_at, timeZone, locale) : "n/a"}. {r.vintage_note} Revisions observed by MarketIQ for latest point: {r.revisions_observed}.</p>
+      <p className="text-[10px] text-mq-muted">Observation date = reference period. Current value in effect since (FRED vintage start, may reflect a later revision): {r.published_at || "n/a"} · retrieved {r.retrieved_at ? formatTimestamp(r.retrieved_at, timeZone, locale) : "n/a"}. {r.vintage_note} Revisions observed by MarketIQ for latest point: {r.revisions_observed}.</p>
     </div>
   );
 }

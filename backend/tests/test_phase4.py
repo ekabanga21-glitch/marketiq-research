@@ -130,3 +130,9 @@ def test_new_endpoints_require_auth():
         assert c.get(path).status_code == 401, path
     assert c.post("/api/markets/collect", json={}).status_code == 401
     assert c.post("/api/jobs/collect-markets", data=json.dumps({})).status_code == 401
+
+
+def test_1d_requires_consecutive_daily():
+    assert calc.change([("2026-10-01", 1.0), ("2026-11-01", 2.0)], "1D", "commodity", "M") is None
+    assert calc.change([("2026-11-01", 1.0), ("2026-11-20", 2.0)], "1D", "index") is None
+    assert calc.change([("2026-11-27", 1.0), ("2026-11-30", 2.0)], "1D", "index")["pct"] == 100.0

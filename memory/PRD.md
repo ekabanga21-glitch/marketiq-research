@@ -75,3 +75,9 @@ News engine implemented (official RSS live, Finnhub adapter awaiting key), News 
 - AI event analysis + Market Themes (OpenAI gpt-5.4-mini, own key, approval-gated, budget-capped, manual only). Finnhub general news live. See docs/PHASE3_COMPLETION_REPORT.md.
 - Phase 8 backlog: Unclassified Review Tab, Phone Market Details, Exchange Holiday View.
 - Status: OpenAI live test pending owner approval. Phase 4 not started.
+
+## Phase 4 (2026-12-02) — v0.4.0
+- Markets, Sectors, Macroeconomics (indicators, yield curve & credit, IMF forecasts), Calendar, Overview market widgets on FRED/EODHD(free 20/day, 1y)/Alpha Vantage/Finnhub/IMF. See docs/PHASE4_COMPLETION_REPORT.md.
+- Pending: Phase 3 live OpenAI validation (owner credits). Sector ETF + gold/silver history fill via EODHD rotation.
+- Backlog (Phase 4 review): calendar reconciliation of removed dates, custom date ranges, keyboard row selection, URL-persisted views, market-data freshness in top bar, nested job failure status, IMF actual/forecast designation, quote as-of freshness.
+- Phase 5 not started.

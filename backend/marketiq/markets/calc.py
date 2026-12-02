@@ -20,6 +20,8 @@ def base_obs(series: list[tuple[str, float]], period: str, freq: str = "D"):
     if len(series) < 2:
         return None
     if period == "1D":
+        if freq != "D" or (date.fromisoformat(series[-1][0]) - date.fromisoformat(series[-2][0])).days > 5:
+            return None  # not a one-session change (lower frequency or a gap in stored observations)
         return series[-2]
     last = date.fromisoformat(series[-1][0])
     tgt = target_date(period, last)

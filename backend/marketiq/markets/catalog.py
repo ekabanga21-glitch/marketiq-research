@@ -10,7 +10,7 @@ def _i(id, name, group, kind, unit, currency=None, country=None, history=None, q
 
 
 IDX_NOTE = "Price index level (excludes dividends)."
-ETF_ADJ = "EODHD adjusted close (split and dividend adjusted per provider methodology); returns shown are price returns of the ETF proxy."
+ETF_ADJ = "EODHD unadjusted close; returns shown are price returns of the ETF proxy (dividends excluded). Adjusted close is stored but not used, to avoid mixing adjustment vintages."
 
 INSTRUMENTS = [
     # US equity indices (FRED end-of-day)

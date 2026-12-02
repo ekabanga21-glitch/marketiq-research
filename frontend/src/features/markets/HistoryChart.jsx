@@ -63,7 +63,7 @@ export function HistoryChart({ ids, available = PERIODS, defaultPeriod = "1Y", a
       {data?.error && <p className="text-xs text-mq-warn" data-testid={`${testId}-error`}>{data.error}</p>}
       {rows.length > 1 ? <LineSeries data={rows} keys={keys} names={names} /> : data && !data.error && <p className="text-xs text-mq-muted" data-testid={`${testId}-empty`}>No stored observations for this period.</p>}
       <div className="space-y-0.5 text-[10px] text-mq-muted">
-        <p>End-of-day observations only — no intraday history. {effMode === "normalized" ? "Price returns rebased to 100 on the first common date." : "Values as stored (adjusted close for EODHD ETFs)."} Not total return unless the index methodology says so.</p>
+        <p>End-of-day observations only — no intraday history. {effMode === "normalized" ? "Price returns rebased to 100 on the first common date." : "Unadjusted closes (price levels)."} Not total return unless the index methodology says so.</p>
         {data?.warnings?.map((w) => <p key={w} className="text-mq-warn">{w}</p>)}
         {missing.map((m) => <p key={m.meta.id}>{m.meta.name}: {m.reason}</p>)}
       </div>

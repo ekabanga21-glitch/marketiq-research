@@ -31,10 +31,8 @@ def _stale_limit(inst: dict) -> int:
 
 async def series_for(db, inst_id: str, start: str | None = None) -> list[tuple[str, float]]:
     q = {"instrument_id": inst_id, **({"date": {"$gte": start}} if start else {})}
-    rows = await db.price_history.find(q, {"date": 1, "value": 1, "adj_close": 1}).sort("date", 1).to_list(5000)
-    inst = INSTRUMENT_MAP[inst_id]
-    use_adj = inst["kind"] == "etf" and inst["history"][0] == "eodhd"
-    return [(r["date"], r["adj_close"] if use_adj and r.get("adj_close") else r["value"]) for r in rows]
+    rows = await db.price_history.find(q, {"date": 1, "value": 1}).sort("date", 1).to_list(5000)
+    return [(r["date"], r["value"]) for r in rows]  # unadjusted closes only: consistent price returns, never mixed with adjusted values
 
 
 def _status(last_date: str | None, limit: int, state: dict) -> str:
@@ -130,7 +128,7 @@ async def sectors(db, period: str) -> dict:
     for n, r in enumerate(prior, 1):
         r["prior_rank"] = n
     return {"period": period, "as_of": as_of, "benchmark": {**describe(INSTRUMENT_MAP[SECTOR_BENCHMARK]), "return_pct": bench["pct"] if bench else None},
-            "rows": rows, "method": "Price returns of US Select Sector SPDR ETFs (adjusted close) vs SPY over the same common window; excess = sector − SPY in percentage points. US sector proxies only — not global sector performance."}
+            "rows": rows, "method": "Price returns of US Select Sector SPDR ETFs (unadjusted close, dividends excluded) vs SPY over the same common window; excess = sector − SPY in percentage points. US sector proxies only — not global sector performance."}
 
 
 async def sector_intel(db, sector: str) -> dict:
@@ -164,7 +162,7 @@ async def macro_row(db, s: dict) -> dict:
             "latest": {"date": last[0], "value": last[1]} if last else None, "previous": {"date": prev[0], "value": prev[1]} if prev else None,
             "change": last[1] - prev[1] if last and prev else None, "yoy": calc.yoy(obs, freq) if s["transform"] == "yoy" else None,
             "published_at": (latest_doc or {}).get("realtime_start"), "retrieved_at": as_utc(state["last_success"]).isoformat() if state.get("last_success") else None,
-            "status": _status(last[0] if last else None, STALE_DAYS.get(freq, 75) + 60, state) if last else "missing",
+            "status": _status(last[0] if last else None, STALE_DAYS.get(freq, 75), state) if last else "missing",
             "revisions_observed": len((latest_doc or {}).get("revisions", [])), "vintage_note": "Latest revised vintage only (FRED); earlier vintages are not reconstructed."}
 
 

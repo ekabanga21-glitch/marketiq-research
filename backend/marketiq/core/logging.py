@@ -31,6 +31,8 @@ class RedactionFilter(logging.Filter):
 
 def configure_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    for noisy in ("httpx", "httpcore"):  # request lines contain provider keys in query strings — never log them
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     redaction = RedactionFilter()
     for name in ("", "uvicorn", "uvicorn.error", "uvicorn.access"):
         logger = logging.getLogger(name)

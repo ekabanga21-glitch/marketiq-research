@@ -23,3 +23,4 @@
 | 16 | Monthly budget hard-capped at $30 | Raising the cap requires a code change (owner approval) | By design |
 | 20 | Phase 2 review backlog | Edited-release refresh, multi-write consistency, failed-request usage records, retry on connection errors, lock renewal, Unclassified tab, error states in event sheet/Top Stories, extra field indexes, per-feed licensing notes | Next maintenance pass |
 | 21 | Phase 3 review backlog | Finnhub per-ticker company news (needs Phase 5 watchlists), theme filtering within saved runs, theme regenerate-with-same-evidence, article-level AI sector facets, lock renewal for long batches, token-based input estimate | Next maintenance pass |
+| 22 | Phase 4 review backlog | See PRD Phase 4 backlog line (calendar reconciliation, custom ranges, keyboard selection, URL state, freshness indicator, nested job status, IMF designation, quote as-of) | Next maintenance pass |
