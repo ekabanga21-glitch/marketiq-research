@@ -15,6 +15,7 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 import { useTheme } from "@/context/ThemeContext";
 import { TIME_ZONES, formatClock } from "@/lib/format";
 import { AuditLog } from "@/features/settings/AuditLog";
+import { AiEngineStatus } from "@/features/settings/AiEngineStatus";
 
 function Section({ id, title, description, children }) {
   return (
@@ -144,6 +145,7 @@ export default function SettingsPage() {
             <span><span className="text-sm">My own OpenAI key</span><span className="block text-xs text-mq-muted">Billed by OpenAI. The key is requested in a secure card when AI is enabled — never pasted into chat or this page.</span></span>
           </label>
         </RadioGroup>
+        <AiEngineStatus />
         <p className="text-xs md:col-span-2" data-testid="settings-ai-key-status">
           Key status for saved mode: <span className={openai?.key_configured ? "text-mq-pos" : "text-mq-warn"}>{openai ? (openai.key_configured ? "Configured on server" : "Not configured yet (expected before Phase 3)") : "—"}</span>
         </p>
@@ -156,8 +158,8 @@ export default function SettingsPage() {
         <Field label="Daily AI analysis limit" hint="Maximum AI analyses per UTC day." htmlFor="daily_ai_limit">
           {numberField(form, set, "daily_ai_limit", { min: 0, max: 2000, "data-testid": "settings-daily-limit-input" })}
         </Field>
-        <Field label="Monthly budget (USD)" hint="Target operating budget $15–30." htmlFor="monthly_budget_usd">
-          {numberField(form, set, "monthly_budget_usd", { min: 0, max: 500, step: 1, "data-testid": "settings-monthly-budget-input" })}
+        <Field label="Monthly budget (USD)" hint="Approved operating budget $15–30; the server rejects values above $30." htmlFor="monthly_budget_usd">
+          {numberField(form, set, "monthly_budget_usd", { min: 0, max: 30, step: 1, "data-testid": "settings-monthly-budget-input" })}
         </Field>
         <Field label="Budget warning threshold (%)" htmlFor="budget_warning_pct">
           {numberField(form, set, "budget_warning_pct", { min: 50, max: 100, "data-testid": "settings-budget-warning-input" })}

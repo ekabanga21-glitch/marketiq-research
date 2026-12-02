@@ -8,7 +8,7 @@
 | 3 | Authentication & authorization | `backend/clerk_auth.py`, `backend/marketiq/auth/owner.py` | Built |
 | 4 | Provider adapters | `backend/marketiq/providers/base.py`, `registry.py` | Contract + registry (no live adapters) |
 | 5–6 | Ingestion / normalization | — | Phase 2 |
-| 7 | AI analysis | — | Phase 3 |
+| 7 | AI analysis | `backend/marketiq/ai/config.py`, `engine.py` | Contract only, inactive (tiers, structured output validation, cache, token/cost tracking, limits) |
 | 8 | Financial calculations | — | Phase 4–5 (deterministic Python only) |
 | 9 | Database & storage | `backend/marketiq/core/db.py`, `models.py`, `migrations/` | Built |
 | 10 | Background jobs | Emergent scheduled tasks → `/api/jobs/*` | Phase 2 |
@@ -21,7 +21,8 @@ Browser → Clerk session token (`Authorization: Bearer`) → FastAPI → `requi
 ## Security model
 - Single owner: identity verified server-side on every private request (re-checked against Clerk at least every 15 minutes). Non-owner accounts receive 403 and are audit-logged.
 - Registration closed in three layers: no sign-up UI; Clerk allowlist (sign-up restricted to `OWNER_EMAIL`, applied at startup by `auth/registration.py`); production relay blocks `/api/__clerk/v1/client/sign_ups` (403).
-- Market hours: `marketiq/markets/hours.py` derives scheduled status from `exchange_calendars` (no paid API); add exchanges by appending to `MARKETS`.
+- Market hours: `marketiq/markets/hours.py` derives scheduled status from `exchange_calendars` (no paid API) for NYSE, LSE, Xetra, TSE, HKEX and SSE; add exchanges by appending to `MARKETS`.
+- AI engine (inactive): `AIEngine.analyze(task, tier, …)` resolves the model per tier from server config, refuses while `AI_ENGINE_ENABLED` is false, wraps external text as untrusted data, validates JSON against a Pydantic schema, caches by SHA-256 of task+model+prompt version+payload in `ai_analyses`, records tokens and estimated cost in `api_usage`, and enforces the daily AI limit and monthly budget through `check_allowance`. Budget limits are always read from the configured owner's preferences.
 - CORS restricted to `CORS_ORIGINS`; no credentials mode (bearer tokens only).
 - Rate limiting: per-IP sliding window (reads/writes separately), 429 with `Retry-After`.
 - Security headers on all API responses (CSP `default-src 'none'`, `X-Frame-Options: DENY`, HSTS, nosniff, no-store, noindex).
@@ -31,7 +32,7 @@ Browser → Clerk session token (`Authorization: Bearer`) → FastAPI → `requi
 - OpenAPI docs disabled in all environments.
 
 ## Collections (Phase 1)
-`schema_migrations`, `owner_identity`, `user_preferences`, `dashboard_layouts`, `provider_configs`, `api_usage`, `notifications`, `app_logs`.
+`schema_migrations`, `owner_identity`, `user_preferences`, `dashboard_layouts`, `provider_configs`, `api_usage`, `notifications`, `app_logs`, `ai_analyses` (index only; empty until Phase 3).
 All timestamps are stored as UTC BSON dates and displayed in the owner's selected time zone.
 
 ## Data integrity rules

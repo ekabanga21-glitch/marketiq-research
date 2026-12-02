@@ -21,6 +21,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "notifications": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "app_logs": [IndexModel([("created_at", DESCENDING)], name="created_desc")],
+    "ai_analyses": [
+        IndexModel([("cache_key", ASCENDING)], name="cache_key", unique=True),
+        IndexModel([("task", ASCENDING), ("created_at", DESCENDING)], name="task_created"),
+    ],
 }
 
 

@@ -1,14 +1,19 @@
 # Roadmap
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Application foundation | Implemented — awaiting owner approval |
-| 2 | News ingestion, caching, search, deduplication, event grouping | Not started |
-| 3 | AI news intelligence & analysis | Not started |
-| 4 | Market & macroeconomic data (+ historical price source decision) | Not started |
-| 5 | Asset Explorer, watchlists, model portfolios | Not started |
-| 6 | Research notebook, filings, AI research assistant | Not started |
-| 7 | Briefings, alerts, scheduled automation | Not started |
-| 8 | Integration, security review, performance testing, deployment | Not started |
+Each phase: defined scope → implementation → functional & security testing → acceptance criteria → documentation → known limitations → owner approval before the next phase.
+Budget: total operating cost $15–30/month (excluding Emergent development costs). No paid data subscription without explicit owner approval.
 
-Each phase: defined scope → implementation → functional & security testing → acceptance criteria → docs → known limitations → owner approval.
+| Phase | Original scope (master specification) | Approved additions (2026-12-02) | Status |
+|---|---|---|---|
+| 1 | Application foundation | Market-hours strip (6 exchanges), registration closure, AI engine contract (inactive) | Implemented — awaiting owner approval |
+| 2 | Financial news ingestion, caching, search, event grouping | News quality assessment; market-noise filtering; source credibility; information novelty; financial materiality; duplicate detection; event grouping; confirmed reporting vs speculation vs commentary | Not started |
+| 3 | AI news intelligence & analysis | **Market Themes & Narratives module**: daily/weekly/monthly/annual themes; global/regional/sector/industry filters; emerging, accelerating, established, fading and structural narratives; supporting evidence and counterarguments; direct and indirect financial implications. AI model selection, pricing and key configuration | Not started |
+| 4 | Market & macroeconomic data | Economic consensus estimates; economic forecasts; forecast revisions; economic surprises; historical price provider evaluation (EODHD candidate, deferred); compact market dashboard refinement | Not started |
+| 5 | Asset Explorer, watchlists, model portfolios | Corporate consensus estimates; revenue and EPS forecasts; earnings revisions; management guidance; estimate dispersion; forward valuation metrics | Not started |
+| 6 | Research notebook, filings, AI research assistant | **Supply Chains module**: upstream suppliers; downstream customers; industry and geographic dependencies; supply disruptions; direct and indirect financial implications; evidence-supported company relationships; historical narrative analysis | Not started |
+| 7 | Briefings, alerts, scheduled automation | Emerging market-theme alerts; significant consensus-revision alerts; supply-chain disruption alerts; daily and weekly intelligence briefings | Not started |
+| 8 | Integration, security review, performance testing, deployment | Data-quality validation; AI analytical-reliability testing; security review; performance optimisation; production deployment | Not started |
+
+Notes
+- Consensus estimates and forecasts (Phases 4–5) generally require licensed data; free coverage is limited. Provider options will be assessed with costs before implementation.
+- Market Themes (P3) and Supply Chains (P6) appear in the sidebar as clearly labelled scheduled modules.

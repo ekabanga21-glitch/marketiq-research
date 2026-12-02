@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — Final Phase 1 enhancements (2026-12-02)
+- Market-hours strip expanded to Frankfurt (Xetra), Hong Kong (HKEX) and Shanghai (SSE); compact codes on narrower screens; "schedule unavailable" state when an exchange calendar is not yet published.
+- AI engine contract (inactive): model tiers, structured outputs, caching, token/cost tracking, limits; `GET /api/ai/status`; status panel in Settings.
+- Budget limits now read from the owner's preferences only; monthly budget capped at the approved $30.
+- Scheduled modules added: Market Themes (Phase 3), Supply Chains (Phase 6). Roadmap expanded.
+- Finnhub activation made during automated testing reverted to disabled.
+
 ## 0.1.1 — Phase 1 approved enhancements (2026-12-02)
 - Market-hours strip (New York, London, Tokyo): local time, scheduled status, session (pre-market/after-hours, auctions, lunch break), next open/close, early-close flag; exchange_calendars (holidays, DST, half-days); extensible market registry; `GET /api/markets/hours`.
 - Registration closed: sign-up UI removed (`/sign-up` → `/sign-in`), Clerk sign-up link hidden, Clerk allowlist applied at backend startup, production Clerk relay rejects `/v1/client/sign_ups` with 403, registration state shown in System Status.

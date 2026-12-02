@@ -18,6 +18,8 @@ Real values live only in server environment files / the Emergent secrets panel. 
 | `FRED_API_KEY` | Phase 4 | FRED |
 | `SEC_USER_AGENT` | Phase 6 | Contact User-Agent for SEC EDGAR |
 | `EMERGENT_LLM_KEY` / `OPENAI_API_KEY` | Phase 3 | AI, depending on Settings → AI key mode |
+| `AI_ENGINE_ENABLED` | Phase 3 (default `false`) | Master switch; while false no AI request can be made |
+| `AI_STANDARD_MODEL` / `AI_ADVANCED_MODEL` | Phase 3 | Model per analysis tier; unset = not selected |
 
 ## Frontend (`frontend/.env`)
 | Variable | Purpose |

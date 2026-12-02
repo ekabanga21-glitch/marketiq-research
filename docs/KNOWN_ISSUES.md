@@ -15,4 +15,6 @@
 | 11 | Signed-out session tokens remain valid until expiry (~60 s Clerk default) | Small window | Revisit in Phase 8 security review |
 | 12 | Rate limiter keys on first X-Forwarded-For value | Spoofable behind ingress | Revisit in Phase 8 |
 | 14 | Fresh production deployment | Owner must create the account once via the owner-setup page (allowlisted email only); it closes automatically | Documented |
-| 13 | ChatGPT model/key choice for AI integration not yet answered | AI not connected | Ask again when Phase 3 starts |
+| 13 | AI engine inactive by design; model/key/pricing chosen in Phase 3 | No AI functionality | Phase 3 |
+| 15 | Shanghai (SSE) holidays are published yearly; exchange_calendars currently covers to 2026-12-31 | Strip shows "Schedule unavailable" for SSE from 2027 until the library is updated | Update `exchange_calendars` when SSE publishes the 2027 calendar |
+| 16 | Monthly budget hard-capped at $30 | Raising the cap requires a code change (owner approval) | By design |

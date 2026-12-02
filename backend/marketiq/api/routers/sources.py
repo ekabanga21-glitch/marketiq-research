@@ -12,7 +12,8 @@ from marketiq.core.db import db
 from marketiq.core.models import utcnow
 from marketiq.exports.csv_export import to_csv
 from marketiq.providers.registry import PROVIDER_MAP, PROVIDERS
-from marketiq.usage.service import usage_summary
+from marketiq.usage.service import owner_preferences, usage_summary
+from marketiq.ai.config import AI_ACTIVATION_PHASE, PRICING, TIERS, ai_enabled, model_for
 
 router = APIRouter()
 
@@ -20,8 +21,7 @@ router = APIRouter()
 async def _key_configured(provider_id: str) -> bool:
     if provider_id != "openai":
         return env_configured(PROVIDER_MAP[provider_id].key_env) or PROVIDER_MAP[provider_id].key_env is None
-    prefs = await db.user_preferences.find_one({}, {"ai_key_mode": 1}) or {}
-    mode = prefs.get("ai_key_mode", "emergent_universal")
+    mode = (await owner_preferences(db)).get("ai_key_mode", "emergent_universal")
     return env_configured("EMERGENT_LLM_KEY" if mode == "emergent_universal" else "OPENAI_API_KEY")
 
 
@@ -89,6 +89,21 @@ async def export_providers(owner: dict = Depends(require_owner)):
                     headers={"Content-Disposition": "attachment; filename=marketiq_data_sources.csv"})
 
 
+@router.get("/ai/status")
+async def ai_status(owner: dict = Depends(require_owner)):
+    mode = (await owner_preferences(db)).get("ai_key_mode", "emergent_universal")
+    cached = await db.ai_analyses.count_documents({})
+    return {
+        "enabled": ai_enabled(), "activation_phase": AI_ACTIVATION_PHASE, "key_mode": mode,
+        "key_configured": await _key_configured("openai"),
+        "tiers": {t: model_for(t) for t in TIERS}, "priced_models": sorted(PRICING),
+        "capabilities": ["Configurable model per tier (standard / advanced)", "Structured JSON outputs validated by schema",
+                         "Analysis cache keyed by content, model and prompt version", "Token and estimated cost tracking per request",
+                         "Daily analysis limit and monthly budget guard", "Server-side key management", "Untrusted-content isolation"],
+        "cached_analyses": cached,
+    }
+
+
 @router.get("/usage/summary")
 async def get_usage(owner: dict = Depends(require_owner)):
-    return await usage_summary(db)
+    return await usage_summary(db, owner["user_id"])

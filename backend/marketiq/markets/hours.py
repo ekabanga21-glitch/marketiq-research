@@ -18,6 +18,7 @@ CALENDAR_LIB_VERSION = xc.__version__
 class MarketDefinition:
     id: str
     name: str
+    short: str
     exchange: str
     mic: str
     regular_labels: tuple[str, str] = ("Regular session", "Regular session")
@@ -28,18 +29,34 @@ class MarketDefinition:
 
 MARKETS: list[MarketDefinition] = [
     MarketDefinition(
-        id="new_york", name="New York", exchange="NYSE", mic="XNYS",
+        id="new_york", name="New York", short="NYC", exchange="NYSE", mic="XNYS",
         pre=(("Pre-market", timedelta(hours=5, minutes=30)),), post=(("After-hours", timedelta(hours=4)),),
         notes="Regular 09:30–16:00 ET; extended hours 04:00–09:30 and 16:00–20:00 ET (scheduled, venue-dependent).",
     ),
     MarketDefinition(
-        id="london", name="London", exchange="LSE", mic="XLON", regular_labels=("Continuous trading", "Continuous trading"),
+        id="london", name="London", short="LON", exchange="LSE", mic="XLON", regular_labels=("Continuous trading", "Continuous trading"),
         pre=(("Opening auction", timedelta(minutes=10)),), post=(("Closing auction", timedelta(minutes=5)),),
         notes="Continuous trading 08:00–16:30 UK time; auctions shown as scheduled.",
     ),
     MarketDefinition(
-        id="tokyo", name="Tokyo", exchange="TSE (JPX)", mic="XTKS", regular_labels=("Morning session", "Afternoon session"),
+        id="frankfurt", name="Frankfurt", short="FRA", exchange="Xetra (Deutsche Börse)", mic="XETR",
+        regular_labels=("Continuous trading", "Continuous trading"),
+        pre=(("Opening auction", timedelta(minutes=10)),), post=(("Closing auction", timedelta(minutes=5)),),
+        notes="Xetra continuous trading 09:00–17:30 CET/CEST; auctions shown as scheduled.",
+    ),
+    MarketDefinition(
+        id="tokyo", name="Tokyo", short="TYO", exchange="TSE (JPX)", mic="XTKS", regular_labels=("Morning session", "Afternoon session"),
         notes="Morning 09:00–11:30, lunch break, afternoon 12:30–15:30 JST.",
+    ),
+    MarketDefinition(
+        id="hong_kong", name="Hong Kong", short="HKG", exchange="HKEX", mic="XHKG", regular_labels=("Morning session", "Afternoon session"),
+        pre=(("Pre-opening session", timedelta(minutes=30)),), post=(("Closing auction session", timedelta(minutes=10)),),
+        notes="Morning 09:30–12:00, lunch break, afternoon 13:00–16:00 HKT; half-days on Christmas, New Year and Lunar New Year eves.",
+    ),
+    MarketDefinition(
+        id="shanghai", name="Shanghai", short="SHA", exchange="SSE", mic="XSHG", regular_labels=("Morning session", "Afternoon session"),
+        pre=(("Opening call auction", timedelta(minutes=15)),),
+        notes="Morning 09:30–11:30, lunch break, afternoon 13:00–15:00 CST (closing call auction 14:57–15:00). Holidays are published yearly by the exchange.",
     ),
 ]
 
@@ -84,6 +101,12 @@ def market_status(defn: MarketDefinition, now: datetime) -> dict:
     now_ts = pd.Timestamp(now).tz_convert("UTC")
     local = now_ts.tz_convert(cal.tz)
     today = pd.Timestamp(local.date())
+    base = {"id": defn.id, "name": defn.name, "short": defn.short, "exchange": defn.exchange, "mic": defn.mic,
+            "timezone": str(cal.tz), "notes": defn.notes}
+    if today > cal.last_session:
+        return {**base, "status": "unavailable", "status_label": "Schedule unavailable", "session_label": None,
+                "closed_reason": "Exchange calendar not yet published for this date", "early_close": False,
+                "regular_open": None, "regular_close": None, "next_event": None}
     is_session = cal.is_session(today)
     segs = _segments(defn, cal, today) if is_session else []
     current = next((s for s in segs if s.start <= now_ts < s.end), None)
@@ -95,7 +118,12 @@ def market_status(defn: MarketDefinition, now: datetime) -> dict:
         next_event = {"type": "open", "at": _iso(current.end)}
     else:
         future = [s.start for s in segs if s.kind == "open" and s.start > now_ts]
-        next_event = {"type": "open", "at": _iso(future[0] if future else cal.next_open(now_ts.floor("min")))}
+        if future:
+            next_event = {"type": "open", "at": _iso(future[0])}
+        elif today < cal.last_session:
+            next_event = {"type": "open", "at": _iso(cal.next_open(now_ts.floor("min")))}
+        else:
+            next_event = None  # next session falls beyond the published calendar
 
     if current:
         status = current.kind
@@ -112,12 +140,11 @@ def market_status(defn: MarketDefinition, now: datetime) -> dict:
 
     early_close = bool(is_session and today in cal.early_closes)
     return {
-        "id": defn.id, "name": defn.name, "exchange": defn.exchange, "mic": defn.mic, "timezone": str(cal.tz),
-        "status": status, "status_label": status_label, "session_label": current.label if current else None,
+        **base, "status": status, "status_label": status_label, "session_label": current.label if current else None,
         "closed_reason": closed_reason, "early_close": early_close,
         "regular_open": _iso(cal.session_open(today)) if is_session else None,
         "regular_close": _iso(cal.session_close(today)) if is_session else None,
-        "next_event": next_event, "notes": defn.notes,
+        "next_event": next_event,
     }
 
 

@@ -3,6 +3,7 @@ import calendar
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from marketiq.core.config import _email_set, environment
 from marketiq.core.models import BaseDocument, utcnow
 from marketiq.preferences import DEFAULT_PREFERENCES
 from marketiq.providers.registry import PROVIDER_MAP, PROVIDERS
@@ -35,8 +36,15 @@ async def record_usage(database, **fields) -> None:
     await database.api_usage.insert_one(record.to_mongo())
 
 
-async def _budget_settings(database) -> dict:
-    prefs = await database.user_preferences.find_one({}, sort=[("updated_at", -1)]) or {}
+async def owner_preferences(database) -> dict:
+    """Budget limits belong to the configured owner (never to any other identity)."""
+    owners = await database.owner_identity.find(
+        {"email": {"$in": sorted(_email_set("OWNER_EMAIL"))}, "env": environment()}, {"user_id": 1}).to_list(10)
+    return await database.user_preferences.find_one({"user_id": {"$in": [o["user_id"] for o in owners]}}) or {}
+
+
+async def _budget_settings(database, user_id: Optional[str] = None) -> dict:
+    prefs = (await database.user_preferences.find_one({"user_id": user_id}) if user_id else await owner_preferences(database)) or {}
     return {k: prefs.get(k, DEFAULT_PREFERENCES[k]) for k in ("monthly_budget_usd", "budget_warning_pct", "daily_ai_limit")}
 
 
@@ -78,11 +86,11 @@ async def check_allowance(database, provider_id: str) -> tuple[bool, str]:
     return True, ""
 
 
-async def usage_summary(database) -> dict:
+async def usage_summary(database, user_id: Optional[str] = None) -> dict:
     now = utcnow()
     month_start, month_end = month_bounds(now)
     today_start = day_start(now)
-    settings = await _budget_settings(database)
+    settings = await _budget_settings(database, user_id)
     spend = round(await _sum(database, {"occurred_at": {"$gte": month_start}}, "estimated_cost_usd"), 4)
     configs = {c["provider_id"]: c for c in await database.provider_configs.find({}, {"_id": 0}).to_list(100)}
 

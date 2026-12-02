@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Newspaper, CandlestickChart, PieChart, Landmark, CalendarDays,
-  Search, ListChecks, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
+  Search, ListChecks, Sparkles, Network, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
 } from "lucide-react";
 
 export const NAV_SECTIONS = [
@@ -16,6 +16,8 @@ export const NAV_SECTIONS = [
         scope: ["All 11 GICS sectors with industries, major companies and representative ETFs", "Performance, news, sensitivities, risks and catalysts", "Sector and industry favourites"] },
       { key: "macroeconomics", label: "Macroeconomics", path: "/macro", icon: Landmark, phase: 4,
         scope: ["CPI, PCE, GDP, payrolls, policy rates, yield curves, spreads, PMI", "Observation vs publication dates, revisions, surprises", "Educational cross-asset implications"] },
+      { key: "market-themes", label: "Market Themes", path: "/themes", icon: Sparkles, phase: 3,
+        scope: ["Daily, weekly, monthly and annual market themes and narratives", "Global, regional, sector and industry filters", "Emerging, accelerating, established, fading and structural narratives", "Supporting evidence and counterarguments", "Direct and indirect financial implications"] },
       { key: "calendar", label: "Calendar", path: "/calendar", icon: CalendarDays, phase: 4,
         scope: ["Daily, weekly and monthly views", "Economic releases, central bank meetings, earnings, dividends", "Displayed in your selected time zone"] },
     ],
@@ -31,6 +33,8 @@ export const NAV_SECTIONS = [
         scope: ["Hypothetical positions, CSV import/export", "Deterministic weights, allocation and concentration metrics", "Benchmark comparison and news exposure mapping"] },
       { key: "research-notebook", label: "Research Notebook", path: "/notebook", icon: NotebookPen, phase: 6,
         scope: ["Notes, theses, memos, risk registers, catalyst trackers", "Links to articles, events, releases and assets", "Tags, folders, version history; your conclusions kept separate from AI"] },
+      { key: "supply-chains", label: "Supply Chains", path: "/supply-chains", icon: Network, phase: 6,
+        scope: ["Upstream suppliers and downstream customers", "Industry and geographic dependencies", "Supply disruptions and their direct/indirect financial implications", "Evidence-supported company relationships only"] },
       { key: "daily-briefings", label: "Daily Briefings", path: "/briefings", icon: FileText, phase: 7,
         scope: ["Morning, midday, closing and weekly briefings", "Observed movements separated from inferred explanations", "Not generated without sufficient data"] },
       { key: "ai-assistant", label: "AI Assistant", path: "/assistant", icon: Bot, phase: 6,
