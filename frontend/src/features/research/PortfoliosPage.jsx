@@ -47,13 +47,15 @@ function Analytics({ id }) {
       {data.drift && <p>Drift: {data.drift.map((d) => `${d.instrument_id} ${n(d.deviation_pp)} pp`).join(" · ")}</p>}
       {perf ? (
         <div data-testid="portfolio-performance">
-          <p className="mq-eyebrow">{perf.type} · {perf.start} → {perf.end}</p>
-          <LineSeries data={perf.dates.map((d, i) => ({ date: d, Portfolio: perf.values[i] / perf.values[0] * 100, ...(perf.benchmark_values ? { Benchmark: perf.benchmark_values[i] / perf.benchmark_values[0] * 100 } : {}) }))} keys={perf.benchmark_values ? ["Portfolio", "Benchmark"] : ["Portfolio"]} height={200} />
+          <p className="mq-eyebrow">{perf.type}{perf.start ? ` · ${perf.start} → ${perf.end}` : ""}</p>
+          {perf.dates.length > 0 && <LineSeries data={perf.dates.map((d, i) => ({ date: d, Portfolio: perf.values[i] / perf.values[0] * 100, ...(perf.benchmark_values ? { Benchmark: perf.benchmark_values[i] / perf.benchmark_values[0] * 100 } : {}) }))} keys={perf.benchmark_values ? ["Portfolio", "Benchmark"] : ["Portfolio"]} height={200} />}
           <p className="mq-num">Return {n(perf.risk.cumulative_return_pct)}% · vol {n(perf.risk.annualized_volatility_pct)}% · max DD {n(perf.risk.max_drawdown_pct)}% · Sharpe {n(perf.risk.sharpe)} · beta {n(perf.risk.beta)} · corr {n(perf.risk.correlation)} · TE {n(perf.risk.tracking_error_pct)}% · IR {n(perf.risk.information_ratio)} · {perf.risk.observations} obs</p>
-          <p className="text-[10px] text-mq-muted">{perf.method} {perf.benchmark_note || ""}</p>
-          {perf.data_notes?.map((n) => <p key={n} className="text-[11px] text-mq-warn" data-testid="portfolio-data-note">{n}</p>)}
+          {perf.risk.risk_note && <p className="text-[11px] text-mq-warn" data-testid="portfolio-risk-note">{perf.risk.risk_note}</p>}
+          <p className="text-[10px] text-mq-muted">{perf.method}</p>
+          {perf.benchmark_note && <p className="text-[11px] text-mq-warn" data-testid="portfolio-benchmark-note">{perf.benchmark_note}</p>}
         </div>
       ) : <p className="text-mq-warn" data-testid="portfolio-perf-unavailable">Performance: {data.performance_reason}</p>}
+      {[...(data.notes || []), ...(data.data_notes || [])].map((x) => <p key={x} className="text-[11px] text-mq-warn" data-testid="portfolio-data-note">{x}</p>)}
       <div className="flex flex-wrap items-center gap-2" data-testid="portfolio-scenario">
         <span className="mq-eyebrow">Hypothetical scenario</span>
         {Object.keys(shock).map((k) => <label key={k} className="text-[10px]">{k} %<Input value={shock[k]} onChange={(e) => setShock((s) => ({ ...s, [k]: Number(e.target.value) }))} className="h-7 w-20 bg-mq-input text-xs" /></label>)}

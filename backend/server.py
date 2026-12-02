@@ -7,7 +7,9 @@ from starlette.middleware.cors import CORSMiddleware
 
 from marketiq.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS, environment
 from marketiq.core.logging import configure_logging
-from marketiq.core.db import client, db, ensure_indexes, sandbox_db
+from fastapi.responses import JSONResponse
+
+from marketiq.core.db import SandboxBlocked, client, db, ensure_indexes, sandbox_db
 from marketiq.core.security import RateLimitMiddleware, RegistrationBlockMiddleware, SecurityHeadersMiddleware
 from marketiq.auth.registration import keep_registration_closed
 from marketiq.migrations.runner import run_migrations
@@ -35,6 +37,11 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+
+
+@app.exception_handler(SandboxBlocked)
+async def _sandbox_blocked(request, exc):
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 async def _bootstrap():
     await ensure_indexes(db)

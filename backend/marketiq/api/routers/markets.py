@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
 from marketiq.audit import audit
-from marketiq.auth.owner import require_owner
+from marketiq.auth.owner import require_owner, require_true_owner
 from marketiq.core.db import db
 from marketiq.core.models import as_utc, utcnow
 from marketiq.markets import service
@@ -127,7 +127,7 @@ async def _run(jobs, force, trigger):
 
 
 @router.post("/markets/collect", status_code=202)
-async def collect(body: CollectRequest, background: BackgroundTasks, owner: dict = Depends(require_owner)):
+async def collect(body: CollectRequest, background: BackgroundTasks, owner: dict = Depends(require_true_owner)):
     lock = await db.job_locks.find_one({"_id": "markets_collection"})
     if lock and lock.get("locked_until") and as_utc(lock["locked_until"]) > utcnow():
         raise HTTPException(status_code=409, detail="A market-data collection is already running")

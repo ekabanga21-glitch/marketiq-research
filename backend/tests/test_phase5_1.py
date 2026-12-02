@@ -39,7 +39,7 @@ def test_normalized_starts_at_100_and_change_formula():
 def test_jumps_never_rewrite_values():
     # 2:1 split or special dividend (adjusted close flat) -> ambiguous -> withheld, stored closes untouched
     s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 102), (D[2], 51)], adj={D[0]: 50, D[1]: 51, D[2]: 51}))
-    assert s == [(D[2], 51)] and "withheld" in s.notes[0]
+    assert s == [(D[2], 51)] and "Unverified price discontinuity" in s.notes[0] and "valid history starts 2026-01-06" in s.notes[0]
     # 3:2 split detected
     assert clean_series("eq:x.us", rows([(D[0], 120), (D[1], 80)])) == [(D[1], 80)]
     # genuine -50% confirmed by adjusted close -> loss kept
@@ -49,7 +49,7 @@ def test_jumps_never_rewrite_values():
 
 def test_unconfirmed_split_withholds_prior_history():
     s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 100), (D[2], 50), (D[3], 51)]))
-    assert s == [(D[2], 50), (D[3], 51)] and "withheld" in s.notes[0]
+    assert s == [(D[2], 50), (D[3], 51)] and "suppressed" in s.notes[0]
     assert calc.change(s, "1W", "equity") is None  # spanning return unavailable, not a fabricated -50%
 
 
@@ -88,3 +88,206 @@ def test_sandbox_routing_isolated():
         assert db["watchlists"].database.name == sandbox_db.name != owner_db.name
     finally:
         _active.reset(tok)
+
+
+# ---------------- Final 5.1: quota isolation, portfolio validation, alignment, intervals ----------------
+import asyncio
+from datetime import date, timedelta
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from marketiq.core.db import SandboxBlocked, client
+
+
+def test_mixed_provider_histories_not_spliced():
+    r = [{"date": D[0], "value": 100, "provider": "eodhd"}, {"date": D[1], "value": 50, "provider": "alpha_vantage"},
+         {"date": D[2], "value": 102, "provider": "eodhd"}]
+    s = clean_series("etf:spy.us", r)
+    assert s == [(D[0], 100), (D[2], 102)] and "another provider excluded" in s.notes[0]
+
+
+def test_unadjusted_and_adjusted_never_mixed():
+    s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 101)], adj={D[0]: 95, D[1]: 96}))
+    assert [v for _, v in s] == [100, 101]  # stored closes only; adjusted values never substituted
+
+
+def _app_as(sandbox: bool):
+    from server import app
+    from marketiq.auth.owner import require_owner
+
+    async def fake():
+        if sandbox:
+            use_sandbox()
+        return {"user_id": "u", "email": "e", "env": "preview", "sandbox": sandbox}
+    app.dependency_overrides[require_owner] = fake
+    return app
+
+
+@pytest.mark.parametrize("method,path,body", [("post", "/api/markets/collect", {}), ("post", "/api/news/collect", None),
+                                              ("post", "/api/assets/eq:aapl.us/refresh", None), ("post", "/api/assets/directory/refresh", None),
+                                              ("patch", "/api/providers/eodhd", {"enabled": True}), ("get", "/api/ai/status", None),
+                                              ("post", "/api/ai/approve", {})])
+def test_sandbox_cannot_trigger_external_work(method, path, body):
+    app = _app_as(True)
+    try:
+        r = getattr(TestClient(app), method)(path, **({"json": body} if body is not None else {}))
+        assert r.status_code == 403, (path, r.status_code)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_provider_boundary_blocks_sandbox_without_network():
+    from marketiq.markets.adapters import EodhdAdapter
+    calls = []
+    transport = httpx.MockTransport(lambda req: calls.append(req) or httpx.Response(200, json=[]))
+
+    async def go():
+        tok = _active.set(sandbox_db)
+        try:
+            with pytest.raises(SandboxBlocked):
+                await EodhdAdapter(sandbox_db, transport=transport).request("/eod/SPY.US", {}, "t")
+        finally:
+            _active.reset(tok)
+    asyncio.run(go())
+    assert calls == []  # no request left the process, so no quota consumed
+
+
+def test_openai_boundary_blocks_sandbox():
+    from marketiq.ai.openai_client import OpenAIResponsesClient
+    calls = []
+    transport = httpx.MockTransport(lambda req: calls.append(req) or httpx.Response(500))
+
+    async def go():
+        tok = _active.set(sandbox_db)
+        try:
+            with pytest.raises(SandboxBlocked):
+                await OpenAIResponsesClient(transport=transport).complete_json(model="m", system="s", user="u", schema_name="x", schema={}, max_output_tokens=1,
+                                                                   timeout_s=1, reasoning_effort="low", max_retries=0)
+        finally:
+            _active.reset(tok)
+    asyncio.run(go())
+    assert calls == []
+
+
+def test_kind_and_currency_rules():
+    from marketiq.api.routers.research import currency_issue, kind_issue
+    from marketiq.markets.catalog import INSTRUMENT_MAP as M
+    assert kind_issue(M["ust:10"]) and kind_issue(M["spr:hy"]) and kind_issue(M["fx:eurusd"]) and kind_issue(M["vol:vix"])
+    assert kind_issue(M["idx:spx"]) is None and kind_issue(M["etf:spy.us"]) is None
+    assert "EUR" in currency_issue(M["idx:dax"], "USD") and currency_issue(M["idx:spx"], "USD") is None
+    assert "unknown" in currency_issue({**M["idx:spx"], "currency": None}, "USD")
+
+
+def test_risk_irregular_intervals_suppressed_and_valid_zero():
+    days = [(date(2026, 1, 5) + timedelta(days=7 * i)).isoformat() for i in range(80)]  # weekly gaps
+    m = an.risk_metrics([100 + i for i in range(80)], None, 0.0001, dates=days)
+    assert m["annualized_volatility_pct"] is None and "suppressed" in m["risk_note"]
+    daily = [(date(2026, 1, 5) + timedelta(days=i)).isoformat() for i in range(80)]
+    flat = [100.0] * 80
+    z = an.risk_metrics(flat, flat, 0.0001, dates=daily)
+    assert z["annualized_volatility_pct"] == 0 and z["tracking_error_pct"] == 0 and "sharpe" not in z and z["information_ratio"] is None
+
+
+# -------- endpoint-level portfolio analytics on an isolated pytest database --------
+from motor.motor_asyncio import AsyncIOMotorClient
+
+from marketiq.core.config import MONGO_URL
+
+LOOP = asyncio.new_event_loop()
+TEST_DB = AsyncIOMotorClient(MONGO_URL, io_loop=LOOP)["marketiq_pytest_isolated"]
+
+
+def _run(coro):
+    async def go():
+        tok = _active.set(TEST_DB)
+        try:
+            return await coro()
+        finally:
+            _active.reset(tok)
+    return LOOP.run_until_complete(go())
+
+
+def _seed(series):
+    async def go():
+        await TEST_DB.price_history.delete_many({})
+        await TEST_DB.model_portfolios.delete_many({})
+        docs = [{"instrument_id": k, "date": d, "value": v, "provider": "fred"} for k, s in series.items() for d, v in s]
+        if docs:
+            await TEST_DB.price_history.insert_many(docs)
+    return go
+
+
+def _bdays(n, start=date(2026, 1, 5)):
+    out, d = [], start
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def _analytics(doc):
+    from marketiq.api.routers import research as r
+
+    async def go():
+        await _seed(SEED)()
+        res = await TEST_DB.model_portfolios.insert_one({"name": "t", "initial_value": 1000, "base_currency": "USD", "deleted_at": None, **doc})
+        return await r.portfolio_analytics(str(res.inserted_id), owner={})
+    return _run(go)
+
+
+B = _bdays(70)
+SEED = {"idx:spx": [(d, 100 + i) for i, d in enumerate(B)], "idx:ndx": [(d, 200 + 2 * i) for i, d in enumerate(B)],
+        "idx:dax": [(d, 50.0) for d in B], "ust:10": [(d, 4 + i / 100) for i, d in enumerate(B)]}
+
+
+def test_existing_portfolio_with_yield_disabled_not_modified():
+    out = _analytics({"cash_weight": 0, "positions": [{"instrument_id": "ust:10", "target_weight": 100}]})
+    assert out["performance"] is None and "not a security price" in out["performance_reason"]
+
+
+def test_mixed_currency_rejected():
+    out = _analytics({"cash_weight": 0, "positions": [{"instrument_id": "idx:spx", "target_weight": 50}, {"instrument_id": "idx:dax", "target_weight": 50}]})
+    assert out["performance"] is None and "no currency conversion" in out["performance_reason"]
+
+
+def test_yield_benchmark_rejected():
+    out = _analytics({"cash_weight": 0, "benchmark_id": "ust:10", "positions": [{"instrument_id": "idx:spx", "target_weight": 100}]})
+    assert out["performance"]["benchmark_values"] is None and "not a security price" in out["performance"]["benchmark_note"]
+
+
+def test_duplicates_combined_and_known_example():
+    out = _analytics({"cash_weight": 0, "benchmark_id": "idx:ndx", "positions": [{"instrument_id": "idx:spx", "target_weight": 30},
+                                                                               {"instrument_id": "idx:spx", "target_weight": 30},
+                                                                               {"instrument_id": "idx:ndx", "target_weight": 40}]})
+    perf = out["performance"]
+    exp = 1000 * (0.6 * 169 / 100 + 0.4 * 338 / 200)
+    assert abs(perf["values"][-1] - exp) < 1e-6 and any("Duplicate" in n for n in out["notes"])
+    assert perf["start"] == B[0] and perf["end"] == B[-1] and len(perf["benchmark_values"]) == len(perf["dates"])
+    assert round(perf["risk"]["benchmark_return_pct"], 6) == 69.0
+
+
+def test_cash_only_portfolio():
+    out = _analytics({"cash_weight": 100, "positions": []})
+    assert out["performance"]["risk"]["cumulative_return_pct"] == 0 and "no interest" in out["performance"]["type"]
+
+
+def test_sector_excess_requires_same_end_date():
+    from marketiq.markets import service
+    from marketiq.markets.catalog import INSTRUMENTS
+    sec = [i["id"] for i in INSTRUMENTS if i["group"] == "sectors" and i["id"] != service.SECTOR_BENCHMARK]
+    b = _bdays(30)
+
+    async def go():
+        await TEST_DB.price_history.delete_many({})
+        docs = [{"instrument_id": service.SECTOR_BENCHMARK, "date": d, "value": 100 + i, "provider": "eodhd"} for i, d in enumerate(b)]
+        docs += [{"instrument_id": sec[0], "date": d, "value": 50 + i, "provider": "eodhd"} for i, d in enumerate(b) if d != b[-2]]  # lacks the as-of date
+        docs += [{"instrument_id": sec[1], "date": d, "value": 50 + i, "provider": "eodhd"} for i, d in enumerate(b[:-1])]  # sets as-of = b[-2]
+        await TEST_DB.price_history.insert_many(docs)
+        return await service.sectors(TEST_DB, "1W")
+    res = _run(go)
+    rows = {r["id"]: r for r in res["rows"]}
+    assert rows[sec[1]]["excess_pp"] is not None
+    assert rows[sec[0]]["excess_pp"] is None  # different effective end date -> no excess return

@@ -52,6 +52,12 @@ def clean_series(inst_id: str, rows: list[dict]) -> PriceSeries:
             continue
         by_date[r["date"]] = r
     obs, notes, cut = [by_date[d] for d in sorted(by_date)], [], 0
+    providers = {r.get("provider") for r in obs if r.get("provider")}
+    if len(providers) > 1:  # never splice histories from providers with different price definitions
+        keep = obs[-1].get("provider")
+        dropped = sum(1 for r in obs if r.get("provider") not in (keep, None))
+        obs = [r for r in obs if r.get("provider") in (keep, None)]
+        notes.append(f"{dropped} observations from another provider excluded; only {PROVIDER_NAMES.get(keep, keep)} closes are used so one price methodology applies.")
     if inst_id.startswith(SPLIT_PREFIXES):
         for i in range(1, len(obs)):
             jump = obs[i]["value"] / obs[i - 1]["value"]
@@ -61,14 +67,14 @@ def clean_series(inst_id: str, rows: list[dict]) -> PriceSeries:
             if a0 and a1 and abs((a1 / a0) / jump - 1) < 0.02:
                 continue  # provider's adjusted close shows the same move: a genuine price change, kept
             cut = i
-            notes.append(f"Possible split or special distribution on {obs[i]['date']} ({(jump - 1) * 100:+.1f}% in one session) not "
-                         f"confirmed by corporate-action data; history before that date is withheld from return calculations.")
+            notes.append(f"Unverified price discontinuity on {obs[i]['date']} ({(jump - 1) * 100:+.1f}% in one session; could be a split, special "
+                         f"distribution or genuine move — no corporate-action data). Returns across it are suppressed; valid history starts {obs[i]['date']}.")
     return PriceSeries([(r["date"], r["value"]) for r in obs[cut:]], notes)
 
 
 async def series_for(db, inst_id: str, start: str | None = None) -> PriceSeries:
     q = {"instrument_id": inst_id, **({"date": {"$gte": start}} if start else {})}
-    rows = await db.price_history.find(q, {"date": 1, "value": 1, "adj_close": 1}).sort("date", 1).to_list(5000)
+    rows = await db.price_history.find(q, {"date": 1, "value": 1, "adj_close": 1, "provider": 1}).sort("date", 1).to_list(5000)
     return clean_series(inst_id, rows)  # closes (split-adjusted only where confirmed); dividends never added: price returns
 
 
@@ -156,7 +162,8 @@ async def sectors(db, period: str) -> dict:
         if ch and period != "1D":
             prev_ch = calc.change([x for x in s if x[0] <= ch["base_date"]], period, "etf")
         rows.append({**describe(inst), "return_pct": ch["pct"] if ch else None, "base_date": ch["base_date"] if ch else None,
-                     "excess_pp": ch["pct"] - bench["pct"] if ch and bench and ch["base_date"] == bench["base_date"] else None,
+                     "excess_pp": ch["pct"] - bench["pct"] if ch and bench and ch["base_date"] == bench["base_date"] and ch["last_date"] == bench["last_date"] else None,
+                     "last_date": ch["last_date"] if ch else None,
                      "prior_return_pct": prev_ch["pct"] if prev_ch else None, "status": "eod" if s else "missing",
                      "series_notes": series[i].notes})
     ranked = sorted([r for r in rows if r["return_pct"] is not None], key=lambda r: -r["return_pct"])

@@ -5,6 +5,8 @@ import os
 
 import httpx
 
+from marketiq.core.db import assert_external_allowed
+
 from marketiq.ai.schemas import TokenUsage
 
 
@@ -38,6 +40,7 @@ class OpenAIResponsesClient:
 
     async def complete_json(self, *, model: str, system: str, user: str, schema_name: str, schema: dict,
                             max_output_tokens: int, timeout_s: int, reasoning_effort: str, max_retries: int):
+        assert_external_allowed()
         key = os.environ.get("OPENAI_API_KEY")
         if not key:
             raise ProviderCallError("OpenAI API key not configured", attempts=0)

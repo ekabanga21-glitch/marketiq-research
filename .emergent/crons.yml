@@ -6,7 +6,7 @@ crons:
     method: POST
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     enabled: true
-  - name: market-data-collection
+  - name: market-collection
     description: "Quota-aware market, macro, calendar and forecast collection (each job runs only when due)"
     cron: "*/30 * * * *"
     endpoint: "{{BASE_URL}}/api/jobs/collect-markets"

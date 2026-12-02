@@ -6,7 +6,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from marketiq.audit import audit, notify
-from marketiq.auth.owner import require_owner
+from marketiq.auth.owner import require_owner, require_true_owner
 from marketiq.core.config import CURRENT_PHASE, env_configured
 from marketiq.core.db import db
 from marketiq.core.models import utcnow
@@ -67,7 +67,7 @@ class ProviderUpdate(BaseModel):
 
 
 @router.patch("/providers/{provider_id}")
-async def update_provider(provider_id: str, body: ProviderUpdate, owner: dict = Depends(require_owner)):
+async def update_provider(provider_id: str, body: ProviderUpdate, owner: dict = Depends(require_true_owner)):
     provider = PROVIDER_MAP.get(provider_id)
     if provider is None:
         raise HTTPException(status_code=404, detail="Unknown provider")

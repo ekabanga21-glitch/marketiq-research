@@ -179,21 +179,34 @@ def corr(a, b):
     return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (len(a) - 1) / sa / sb
 
 
-def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252):
-    pr = returns(port_vals)
-    out = {"observations": len(port_vals), "annualized_volatility_pct": stdev(pr) * math.sqrt(periods_per_year) * 100 if stdev(pr) else None,
-           "max_drawdown_pct": max_drawdown(port_vals), "cumulative_return_pct": (port_vals[-1] / port_vals[0] - 1) * 100}
+MAX_GAP_DAYS = 4  # a weekend plus one holiday; longer gaps are not one-session returns
+MIN_RETURNS = 59
+
+
+def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252, dates=None):
+    out = {"observations": len(port_vals), "max_drawdown_pct": max_drawdown(port_vals), "cumulative_return_pct": (port_vals[-1] / port_vals[0] - 1) * 100,
+           "annualized_volatility_pct": None}
+    ok = [i for i in range(1, len(port_vals)) if dates is None or days_between(dates[i - 1], dates[i]) <= MAX_GAP_DAYS]
+    if len(ok) < MIN_RETURNS or len(ok) < 0.95 * (len(port_vals) - 1):
+        out["risk_note"] = (f"Risk metrics suppressed: only {len(ok)} of {len(port_vals) - 1} returns are between consecutive sessions "
+                            f"(gap ≤ {MAX_GAP_DAYS} days); irregular intervals are not annualized as daily returns.")
+        if bench_vals:
+            out["benchmark_return_pct"] = (bench_vals[-1] / bench_vals[0] - 1) * 100
+        return out
+    pr = [port_vals[i] / port_vals[i - 1] - 1 for i in ok]
+    sd = stdev(pr)
+    out["annualized_volatility_pct"] = sd * math.sqrt(periods_per_year) * 100 if sd is not None else None
     if bench_vals:
-        br = returns(bench_vals)
+        br = [bench_vals[i] / bench_vals[i - 1] - 1 for i in ok]
         c = corr(pr, br)
         active = [a - b for a, b in zip(pr, br)]
         te = stdev(active)
-        out.update(correlation=c, beta=c * stdev(pr) / stdev(br) if c is not None else None,
-                   tracking_error_pct=te * math.sqrt(periods_per_year) * 100 if te else None,
+        out.update(correlation=c, beta=c * sd / stdev(br) if c is not None else None,
+                   tracking_error_pct=te * math.sqrt(periods_per_year) * 100 if te is not None else None,
                    information_ratio=(sum(active) / len(active) * periods_per_year) / (te * math.sqrt(periods_per_year)) if te else None,
                    benchmark_return_pct=(bench_vals[-1] / bench_vals[0] - 1) * 100)
-    if rf_daily is not None and stdev(pr):
-        out["sharpe"] = (sum(pr) / len(pr) - rf_daily) * periods_per_year / (stdev(pr) * math.sqrt(periods_per_year))
+    if rf_daily is not None and sd:  # undefined for zero volatility
+        out["sharpe"] = (sum(pr) / len(pr) - rf_daily) * periods_per_year / (sd * math.sqrt(periods_per_year))
     return out
 
 

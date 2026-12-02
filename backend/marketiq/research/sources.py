@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
+from marketiq.core.db import assert_external_allowed
+
 from marketiq.core.models import utcnow
 from marketiq.providers.base import ProviderAdapter
 
@@ -160,6 +162,7 @@ class FinnhubResearch(ProviderAdapter):
     async def symbols_us(self) -> list[dict]:
         r = await self.request("/stock/symbol", {"exchange": "US"}, "symbol_directory")
         if r.status_code in (301, 302) and r.headers.get("location"):
+            assert_external_allowed()
             async with httpx.AsyncClient(timeout=60, follow_redirects=True) as c:
                 r = await c.get(r.headers["location"])
         if not r.is_success:

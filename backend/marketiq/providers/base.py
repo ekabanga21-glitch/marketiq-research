@@ -5,6 +5,8 @@ from enum import Enum
 from typing import Any, Optional
 
 import httpx
+
+from marketiq.core.db import assert_external_allowed
 from pydantic import BaseModel
 
 from marketiq.usage.service import check_allowance, record_usage
@@ -58,6 +60,7 @@ class ProviderAdapter:
 
     async def request(self, path: str, params: dict[str, Any] | None = None, operation: str = "request",
                       headers: dict[str, str] | None = None) -> httpx.Response:
+        assert_external_allowed()
         allowed, reason = await check_allowance(self.db, self.provider_id)
         if not allowed:
             raise ProviderSuspended(reason)

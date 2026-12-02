@@ -34,6 +34,16 @@ db = _ScopedDB()
 def use_sandbox() -> None:
     _active.set(sandbox_db)
 
+
+class SandboxBlocked(Exception):
+    pass
+
+
+def assert_external_allowed() -> None:
+    """Every outbound provider/AI request passes here; the preview QA sandbox may only use cached data."""
+    if _active.get() is not None:
+        raise SandboxBlocked("External provider requests are disabled for the preview QA sandbox identity")
+
 INDEXES: dict[str, list[IndexModel]] = {
     "schema_migrations": [IndexModel([("migration_id", ASCENDING)], name="migration_id", unique=True)],
     "owner_identity": [IndexModel([("user_id", ASCENDING), ("env", ASCENDING)], name="user_env", unique=True)],

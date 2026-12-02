@@ -33,6 +33,7 @@ function SectorsBody() {
         <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">{rows.map((r) => (
           <li key={r.id} className="flex justify-between"><span>{r.rank}. {r.sector} <span className="text-[10px] text-mq-muted">({r.symbol})</span></span>
             <span className={`mq-num ${r.return_pct > 0 ? "text-mq-pos" : "text-mq-neg"}`}>{r.return_pct == null ? "n/a" : `${formatNumber(r.return_pct, locale, 2)}%`}</span></li>))}</ul>)}
+      {rows.some((r) => r.series_notes?.length) && <p className="text-[10px] text-mq-warn" data-testid="sector-widget-note">Some sector histories have unverified price discontinuities — see Sectors.</p>}
       <Foot to="/sectors" label={`1M price return · US sector ETF proxies · as of ${data?.as_of || "—"}`} />
     </div>
   );

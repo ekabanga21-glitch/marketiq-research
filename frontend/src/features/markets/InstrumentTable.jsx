@@ -32,7 +32,9 @@ export function InstrumentTable({ rows, selected = [], onSelect, compact = false
             <tr key={r.id} onClick={() => onSelect?.(r.id)} className={`border-b border-mq-line/60 last:border-0 ${onSelect ? "cursor-pointer hover:bg-mq-hover" : ""} ${selected.includes(r.id) ? "bg-mq-accent/10" : ""}`} data-testid={`instrument-row-${r.id}`}>
               <td className="py-1.5 pr-2">
                 <div className="flex flex-wrap items-center gap-1.5"><span className="text-mq-text">{r.name}</span>
-                  {r.is_proxy && <ProxyBadge target={r.proxy_for} instrument={r.symbol} testId={`proxy-${r.id}`} />}</div>
+                  {r.is_proxy && <ProxyBadge target={r.proxy_for} instrument={r.symbol} testId={`proxy-${r.id}`} />}
+                  {r.series_notes?.length > 0 && <span className="text-[10px] text-mq-warn" title={r.series_notes.join(" ")} data-testid={`series-note-${r.id}`}>Data limitation</span>}</div>
+                {!compact && r.series_notes?.map((n) => <p key={n} className="text-[10px] text-mq-warn">{n}</p>)}
                 {!compact && <p className="text-[10px] text-mq-muted">{r.base_currency ? `Base ${r.base_currency} · quote ${r.quote_currency} · ` : ""}{r.unit}{r.note ? ` · ${r.note}` : ""}</p>}
               </td>
               <td className="mq-num pr-2 text-right" data-testid={`instrument-value-${r.id}`}>

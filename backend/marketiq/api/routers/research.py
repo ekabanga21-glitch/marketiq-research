@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from pymongo import UpdateOne
 
 from marketiq.audit import audit
-from marketiq.auth.owner import require_owner
+from marketiq.auth.owner import require_owner, require_true_owner
 from marketiq.core.db import db
 from marketiq.core.models import as_utc, utcnow
 from marketiq.markets import service
@@ -56,7 +56,7 @@ async def resolve(inst_id: str) -> dict:
 
 
 @router.post("/assets/directory/refresh")
-async def refresh_directory(owner: dict = Depends(require_owner)):
+async def refresh_directory(owner: dict = Depends(require_true_owner)):
     now, ops, counts = utcnow(), {}, {}
     sec = await SecAdapter(db, await sec_user_agent(db)).tickers()
     for cik, name, ticker, exch in sec:
@@ -126,7 +126,7 @@ async def asset_profile(inst_id: str, owner: dict = Depends(require_owner)):
 
 
 @router.post("/assets/{inst_id}/refresh")
-async def refresh_asset(inst_id: str, owner: dict = Depends(require_owner)):
+async def refresh_asset(inst_id: str, owner: dict = Depends(require_true_owner)):
     inst = await resolve(inst_id)
     master = await db.instrument_master.find_one({"_id": inst_id}) or {}
     t, now, done, errors = inst["symbol"], utcnow(), [], {}
@@ -355,6 +355,31 @@ class Position(BaseModel):
     current_value: Optional[float] = Field(default=None, ge=0)
 
 
+NON_PRICE_PREFIXES = ("ust:", "spr:", "vol:", "fx:", "econ:")
+NON_PRICE_KINDS = {"yield", "spread", "volatility", "fx", "indicator"}
+
+
+def kind_issue(inst: dict) -> Optional[str]:
+    if inst["kind"] in NON_PRICE_KINDS or inst["id"].startswith(NON_PRICE_PREFIXES):
+        return f"{inst['name']} is a {inst['kind']} series, not a security price — it cannot be a holding or a performance benchmark."
+    return None
+
+
+def currency_issue(inst: dict, base: str) -> Optional[str]:
+    if not inst.get("currency"):
+        return f"{inst['name']}: currency unknown — performance not calculated."
+    if inst["currency"] != base:
+        return f"{inst['name']} is priced in {inst['currency']}, not {base}; no currency conversion is applied, so performance is not calculated."
+    return None
+
+
+async def _check_instruments(body):
+    for iid in [p.instrument_id for p in body.positions] + ([body.benchmark_id] if body.benchmark_id else []):
+        issue = kind_issue(await resolve(iid))
+        if issue:
+            raise HTTPException(422, issue)
+
+
 def _check_weights(body):
     total = body.cash_weight + sum(p.target_weight for p in body.positions)
     if abs(total - 100) > 0.01:
@@ -382,8 +407,7 @@ async def list_portfolios(owner: dict = Depends(require_owner)):
 @router.post("/portfolios")
 async def create_portfolio(body: PortfolioIn, owner: dict = Depends(require_owner)):
     _check_weights(body)
-    for p in body.positions:
-        await resolve(p.instrument_id)
+    await _check_instruments(body)
     res = await db.model_portfolios.insert_one({**body.model_dump(), "created_at": utcnow(), "deleted_at": None})
     return {"id": str(res.inserted_id)}
 
@@ -391,8 +415,7 @@ async def create_portfolio(body: PortfolioIn, owner: dict = Depends(require_owne
 @router.put("/portfolios/{pid}")
 async def update_portfolio(pid: str, body: PortfolioIn, owner: dict = Depends(require_owner)):
     _check_weights(body)
-    for p in body.positions:
-        await resolve(p.instrument_id)
+    await _check_instruments(body)
     await db.model_portfolios.update_one({"_id": _oid(pid), "deleted_at": None}, {"$set": {**body.model_dump(), "updated_at": utcnow()}})
     return {"ok": True}
 
@@ -418,54 +441,82 @@ async def portfolio_analytics(pid: str, owner: dict = Depends(require_owner)):
     p = await db.model_portfolios.find_one({"_id": _oid(pid), "deleted_at": None})
     if not p:
         raise HTTPException(status_code=404, detail="Not found")
-    total_w = sum(x["target_weight"] for x in p["positions"]) + p["cash_weight"]
-    insts = {x["instrument_id"]: await resolve(x["instrument_id"]) for x in p["positions"]}
+    notes, merged = [], {}
+    for x in p["positions"]:  # same instrument twice = one larger holding (meaning preserved); stored record untouched
+        m = merged.setdefault(x["instrument_id"], {**x, "target_weight": 0, "current_value": 0})
+        m["target_weight"] += x["target_weight"]
+        m["current_value"] = None if m["current_value"] is None or x.get("current_value") is None else m["current_value"] + x["current_value"]
+    if len(merged) < len(p["positions"]):
+        notes.append("Duplicate positions of the same instrument are combined for analysis; edit the portfolio to consolidate them.")
+    positions = list(merged.values())
+    total_w = sum(x["target_weight"] for x in positions) + p["cash_weight"]
+    insts = {x["instrument_id"]: await resolve(x["instrument_id"]) for x in positions}
     alloc: dict = {"asset_class": {}, "sector": {}, "country": {}, "currency": {}}
-    for x in p["positions"]:
+    for x in positions:
         i = insts[x["instrument_id"]]
         for k, v in (("asset_class", {"equities": "equity (index)", "sectors": "etf", "fixed_income": "fixed income"}.get(i["group"], i["group"])), ("sector", i.get("sector") or "Unclassified"), ("country", i.get("country") or "Unclassified"), ("currency", i.get("currency") or "Unclassified")):
             alloc[k][v] = alloc[k].get(v, 0) + x["target_weight"]
     if p["cash_weight"]:
         for k in alloc:
             alloc[k]["Cash"] = alloc[k].get("Cash", 0) + p["cash_weight"]
-    cv = [x for x in p["positions"] if x.get("current_value") is not None]
+    cv = [x for x in positions if x.get("current_value") is not None]
     drift = None
-    if cv and len(cv) == len(p["positions"]):
+    if cv and len(cv) == len(positions):
         tot = sum(x["current_value"] for x in cv) + p["initial_value"] * p["cash_weight"] / 100
         drift = [{"instrument_id": x["instrument_id"], "target": x["target_weight"], "current": x["current_value"] / tot * 100,
                   "deviation_pp": x["current_value"] / tot * 100 - x["target_weight"]} for x in cv]
-    weights = sorted(p["positions"], key=lambda x: -x["target_weight"])
+    weights = sorted(positions, key=lambda x: -x["target_weight"])
+    idx = [insts[k]["name"] for k in insts if insts[k]["kind"] in ("index", "commodity")]
+    if idx:
+        notes.append("Hypothetical index/commodity exposure (not a directly investable security): " + ", ".join(idx) + ".")
     out = {"total_weight": total_w, "complete": abs(total_w - 100) < 0.01, "allocation": alloc, "drift": drift,
            "largest": [{"instrument_id": x["instrument_id"], "name": insts[x["instrument_id"]]["name"], "weight": x["target_weight"]} for x in weights[:5]],
-           "concentration_hhi": sum((x["target_weight"] / 100) ** 2 for x in p["positions"]),
+           "concentration_hhi": sum((x["target_weight"] / 100) ** 2 for x in positions),
            "look_through": "Direct exposure only — ETF look-through requires dated holdings data (not available on current plans).",
-           "performance": None}
+           "performance": None, "notes": notes, "data_notes": []}
+    base = p.get("base_currency") or "USD"
+    blockers = [m for m in ([kind_issue(i) for i in insts.values()] + [currency_issue(i, base) for i in insts.values()]) if m]
     if not out["complete"]:
-        out["performance_reason"] = f"Weights sum to {total_w:.2f}% — must equal 100% (not normalized automatically)."
+        blockers.insert(0, f"Weights sum to {total_w:.2f}% — must equal 100% (not normalized automatically).")
+    if blockers:
+        out["performance_reason"] = " ".join(blockers)
+        return _j(out)
+    if not positions:
+        out["performance"] = {"type": "Cash only — constant nominal value (no interest modeled)", "start": None, "end": None, "dates": [], "values": [],
+                              "benchmark_values": None, "risk": {"observations": 0, "cumulative_return_pct": 0.0, "annualized_volatility_pct": 0.0, "max_drawdown_pct": 0.0},
+                              "method": "100% cash held at constant nominal value; no historical interest income is assumed.", "benchmark_note": None, "data_notes": []}
         return _j(out)
     series = {k: await service.series_for(db, k) for k in insts}
+    out["data_notes"] = [f"{insts[k]['name']}: {n}" for k, s in series.items() for n in s.notes]
     missing = [insts[k]["name"] for k, s in series.items() if len(s) < 2]
     if missing:
         out["performance_reason"] = "Insufficient history for: " + ", ".join(missing)
         return _j(out)
-    bh = an.buy_and_hold(series, {x["instrument_id"]: x["target_weight"] for x in p["positions"]}, p["cash_weight"], p["initial_value"])
+    bh = an.buy_and_hold(series, {x["instrument_id"]: x["target_weight"] for x in positions}, p["cash_weight"], p["initial_value"])
     if not bh or len(bh["dates"]) < 60:
         out["performance_reason"] = f"Insufficient History: {len(bh['dates']) if bh else 0} common observations (60 required)."
         return _j(out)
-    bench_vals = None
+    bench_vals, bench_note = None, None
     if p.get("benchmark_id"):
-        bs = dict(await service.series_for(db, p["benchmark_id"]))
-        if all(d in bs for d in bh["dates"]):
-            bench_vals = [bs[d] for d in bh["dates"]]
+        bi = await resolve(p["benchmark_id"])
+        bench_note = kind_issue(bi) or currency_issue(bi, base)
+        if not bench_note:
+            bser = await service.series_for(db, p["benchmark_id"])
+            out["data_notes"] += [f"{bi['name']} (benchmark): {n}" for n in bser.notes]
+            bs = dict(bser)
+            if all(d in bs for d in bh["dates"]):
+                bench_vals = [bs[d] for d in bh["dates"]]
+            else:
+                bench_note = "Benchmark lacks observations on the portfolio's start, end or intermediate dates — relative metrics omitted."
+        bench_note = bench_note and f"Benchmark: {bench_note}"
     rf = await service.series_for(db, "ust:3mo", bh["start"])
     rf_daily = sum(v for _, v in rf) / len(rf) / 100 / 252 if rf else None
-    out["performance"] = {"type": "Hypothetical buy-and-hold simulation (no rebalancing, cash earns 0%)", "start": bh["start"], "end": bh["end"],
+    out["performance"] = {"type": "Hypothetical buy-and-hold simulation (no rebalancing, cash held at constant nominal value)", "start": bh["start"], "end": bh["end"],
                           "dates": bh["dates"], "values": bh["values"], "benchmark_values": bench_vals,
-                          "risk": an.risk_metrics(bh["values"], bench_vals, rf_daily),
-                          "method": "Price returns on dates where every position has an observation (no fill). Annualization √252 on daily returns; "
-                                    "Sharpe uses the average 3-month Treasury yield over the sample /252. Not actual realized performance.",
-                          "benchmark_note": None if bench_vals else "Benchmark lacks observations on the common dates — relative metrics omitted.",
-                          "data_notes": [f"{insts[k]['name']}: {n}" for k, s in series.items() for n in s.notes]}
+                          "risk": an.risk_metrics(bh["values"], bench_vals, rf_daily, dates=bh["dates"]),
+                          "method": "Price returns (not total returns) on dates where every position has an observation (no fill). Risk uses only returns between "
+                                    "consecutive sessions; annualization √252; Sharpe uses the average 3-month Treasury yield /252. Not actual realized performance.",
+                          "benchmark_note": bench_note, "data_notes": out["data_notes"]}
     return _j(out)
 
 

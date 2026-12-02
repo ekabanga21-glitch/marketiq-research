@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from pymongo.errors import DuplicateKeyError
 
 from marketiq.audit import audit
-from marketiq.auth.owner import require_owner
+from marketiq.auth.owner import require_owner, require_true_owner
 from marketiq.core.db import db
 from marketiq.core.models import as_utc, utcnow
 from marketiq.news.classify import QUALITY_LABELS, QUALITY_ORDER
@@ -168,7 +168,7 @@ async def news_stats(owner: dict = Depends(require_owner)):
 
 
 @router.post("/news/collect")
-async def collect_now(owner: dict = Depends(require_owner)):
+async def collect_now(owner: dict = Depends(require_true_owner)):
     result = await collect_news(db, trigger="manual")
     await audit("news_collect", owner["user_id"], {"status": result["status"]})
     return result
