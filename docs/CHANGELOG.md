@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Phase 5: Asset research & portfolio intelligence (2026-12-02)
+- Asset Explorer with cached SEC/Finnhub US directory, explicit per-asset loads, comparison (up to 4), bond calculator.
+- SEC EDGAR XBRL statements (annual/quarterly, restatement-aware, missing ≠ zero), ratios with NM/N/A rules, simplified valuation, filings.
+- Finnhub profile, EPS estimate vs actual, earnings calendar, watchlist company news (3-hourly job, Phase 2 pipeline).
+- Watchlists, owner research assumptions, ETF manual verified data (CSV import), hypothetical model portfolios with risk metrics and scenarios.
+- See docs/PHASE5_COMPLETION_REPORT.md.
+
 ## 0.2.0 — Phase 2: Financial news engine (2026-12-02)
 - Providers: Official releases RSS (Fed, ECB, BoE, BLS, SEC; no key, enabled) and Finnhub general news adapter (needs `FINNHUB_API_KEY`). NewsAPI not integrated (free plan forbids deployed use).
 - Collection: manual "Collect now" and scheduled (`.emergent/crons.yml`, every 15 min, honours the configured interval); ETag/Last-Modified caching, Finnhub `minId` incremental, overlap lock, retry/backoff, per-feed error capture, run records, usage tracking.

@@ -1,6 +1,6 @@
 """Incremental, quota-aware collection for market and macro data. Never called from page loads."""
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from pymongo import UpdateOne
 
@@ -23,7 +23,7 @@ from marketiq.usage.service import _sum, check_allowance, day_start
 log = logging.getLogger(__name__)
 LOCK = "markets_collection"
 NEVER = datetime(2000, 1, 1)
-JOB_INTERVAL_H = {"quotes": 0.5, "history": 20, "macro": 12, "calendar": 20, "forecasts": 168}
+JOB_INTERVAL_H = {"company_news": 3, "quotes": 0.5, "history": 20, "macro": 12, "calendar": 20, "forecasts": 168}
 KEYS = {"fred": "FRED_API_KEY", "eodhd": "EODHD_API_KEY", "alpha_vantage": "ALPHA_VANTAGE_API_KEY", "finnhub": "FINNHUB_API_KEY", "imf": None}
 INSTRUMENT_SERIES = {i["history"][1] for i in INSTRUMENTS if i["history"] and i["history"][0] == "fred"}
 
@@ -246,7 +246,40 @@ def today_year() -> int:
     return date.today().year
 
 
-JOB_FUNCS = {"quotes": collect_quotes, "history": collect_history, "macro": collect_macro, "calendar": collect_calendar, "forecasts": collect_forecasts}
+async def collect_company_news(db) -> dict:
+    from marketiq.news.adapters import RawItem
+    from marketiq.news.ingest import store_item
+    from marketiq.research.sources import FinnhubResearch
+    ok, reason = await _ready(db, "finnhub")
+    if not ok:
+        return {"skipped": reason}
+    order = {"high": 0, "normal": 1, "low": 2}
+    seen, symbols = set(), []
+    for wl in sorted(await db.watchlists.find({"deleted_at": None}).to_list(100), key=lambda w: order.get(w.get("priority"), 1)):
+        for it in wl["items"]:
+            if it["instrument_id"].startswith("eq:") and it["instrument_id"] not in seen:
+                seen.add(it["instrument_id"])
+                symbols.append(it["instrument_id"][3:].split(".")[0].upper())
+    fh, counters = FinnhubResearch(db), {"fetched": 0, "inserted": 0, "skipped_existing": 0, "duplicates": 0, "events_created": 0}
+    for sym in symbols[:25]:
+        try:
+            data = await fh.company_news(sym)
+        except Exception as exc:
+            await _state(db, f"company_news:{sym}", "finnhub", False, redact(str(exc)))
+            continue
+        for d in data:
+            if not (d.get("url") and d.get("headline") and d.get("datetime")):
+                continue
+            related = [t for t in (d.get("related") or "").split(",") if t]
+            item = RawItem("finnhub", str(d["id"]), d["url"], d["headline"], d.get("summary", ""), d.get("source") or "Unknown", None,
+                           datetime.fromtimestamp(d["datetime"], tz=timezone.utc), "en", "Unknown", "news_publisher", [], related or [sym], "finnhub_company")
+            counters["fetched"] += 1
+            await store_item(db, item, counters)
+        await _state(db, f"company_news:{sym}", "finnhub", True)
+    return {"symbols": len(symbols[:25]), **{k: v for k, v in counters.items()}}
+
+
+JOB_FUNCS = {"quotes": collect_quotes, "history": collect_history, "macro": collect_macro, "calendar": collect_calendar, "forecasts": collect_forecasts, "company_news": collect_company_news}
 
 
 async def run_jobs(db, jobs: list[str] | None = None, force: bool = False, trigger: str = "scheduled") -> dict:

@@ -8,8 +8,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
 APP_NAME = "MarketIQ"
-APP_VERSION = "0.4.0"
-CURRENT_PHASE = 4
+APP_VERSION = "0.5.0"
+CURRENT_PHASE = 5
 
 MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]

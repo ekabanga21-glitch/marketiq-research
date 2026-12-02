@@ -26,8 +26,13 @@ async def m0003_phase4_providers(database):
         await database.provider_configs.update_one({"provider_id": pid}, {"$set": {"daily_request_limit": limit}})
 
 
+async def m0004_phase5_sec(database):
+    await m0001_provider_configs(database)
+    await database.provider_configs.update_one({"provider_id": "sec_edgar"}, {"$set": {"enabled": True, "daily_request_limit": 2000, "updated_at": utcnow()}})
+
+
 MIGRATIONS = [("0001_provider_configs", m0001_provider_configs), ("0002_news_provider_configs", m0001_provider_configs),
-              ("0003_phase4_providers", m0003_phase4_providers)]
+              ("0003_phase4_providers", m0003_phase4_providers), ("0004_phase5_sec", m0004_phase5_sec)]
 
 
 async def run_migrations(database) -> list[str]:

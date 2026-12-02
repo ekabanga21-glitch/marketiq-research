@@ -38,15 +38,20 @@ async def markets_overview(owner: dict = Depends(require_owner), group: Group | 
 async def markets_history(owner: dict = Depends(require_owner), ids: str = Query(..., max_length=400), period: Period = "1Y",
                           mode: Literal["price", "normalized"] = "price", start: str | None = None, end: str | None = None):
     id_list = [i for i in dict.fromkeys(ids.split(",")) if i]
-    if not 1 <= len(id_list) <= 8 or any(i not in INSTRUMENT_MAP for i in id_list):
-        raise HTTPException(status_code=422, detail="Provide 1–8 known instrument ids")
+    if not 1 <= len(id_list) <= 8:
+        raise HTTPException(status_code=422, detail="Provide 1–8 instrument ids")
+    from marketiq.api.routers.research import resolve
+    try:
+        insts = [await resolve(i) for i in id_list]
+    except HTTPException:
+        raise HTTPException(status_code=422, detail="Unknown instrument id")
     for d in (start, end):
         if d:
             try:
                 date.fromisoformat(d)
             except ValueError:
                 raise HTTPException(status_code=422, detail="Dates must be YYYY-MM-DD")
-    return await service.history(db, id_list, period, mode, start, end)
+    return await service.history(db, insts, period, mode, start, end)
 
 
 @router.get("/sectors")
@@ -113,7 +118,7 @@ async def markets_status(owner: dict = Depends(require_owner)):
 
 
 class CollectRequest(BaseModel):
-    jobs: list[Literal["quotes", "history", "macro", "calendar", "forecasts"]] | None = None
+    jobs: list[Literal["quotes", "history", "macro", "calendar", "forecasts", "company_news"]] | None = None
     force: bool = False
 
 

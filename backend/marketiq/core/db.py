@@ -37,6 +37,8 @@ INDEXES: dict[str, list[IndexModel]] = {
                           IndexModel([("series_id", ASCENDING), ("realtime_start", ASCENDING)], name="series_rt")],
     "econ_calendar": [IndexModel([("release_id", ASCENDING), ("date", ASCENDING)], name="release_date", unique=True), IndexModel([("date", ASCENDING)], name="date")],
     "econ_forecasts": [IndexModel([("institution", ASCENDING), ("indicator", ASCENDING), ("country", ASCENDING), ("year", ASCENDING)], name="key", unique=True)],
+    "instrument_master": [IndexModel([("ticker", ASCENDING)], name="ticker"), IndexModel([("asset_class", ASCENDING)], name="asset_class")],
+    "consensus_estimates": [IndexModel([("instrument_id", ASCENDING), ("period", ASCENDING)], name="inst_period")],
     "theme_runs": [IndexModel([("period", ASCENDING), ("generated_at", DESCENDING)], name="period_generated")],
     "ai_reservations": [IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created")],
     "ingestion_runs": [IndexModel([("started_at", DESCENDING)], name="started_desc")],

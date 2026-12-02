@@ -3,7 +3,7 @@
 Private, single-owner financial intelligence and investment research terminal.
 Informational research use only — not investment advice, no brokerage connectivity, no trade execution.
 
-**Current phase:** 1 — Application foundation (see `docs/ROADMAP.md`).
+**Current phase:** 5 complete — Asset research & portfolio intelligence (v0.5.0). Phase 6 awaits authorization. See `docs/PHASE5_COMPLETION_REPORT.md`.
 
 ## Stack
 - Frontend: React 19 (CRA + craco), Tailwind, shadcn/ui, TanStack Query, Recharts, dnd-kit — `/app/frontend`

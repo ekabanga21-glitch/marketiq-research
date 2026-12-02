@@ -75,8 +75,8 @@ PROVIDERS: list[ProviderDefinition] = [
         regions="US-listed issuers", freshness="Filings available shortly after acceptance",
         rate_limit="10 requests/s; declared User-Agent with contact email required", default_daily_request_limit=5000,
         licensing="US government public data", deployment_notes="No API key; requires a contact User-Agent string",
-        cost="$0", key_env="SEC_USER_AGENT", key_label="Contact User-Agent (e.g. 'MarketIQ you@example.com')",
-        planned_phase=6, approved=True, approval_note="Approved by owner for initial phases",
+        cost="$0", key_env=None, key_label="No key — User-Agent built from the owner email",
+        planned_phase=5, approved=True, approval_note="Approved by owner for initial phases",
         docs_url="https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
     ),
     ProviderDefinition(

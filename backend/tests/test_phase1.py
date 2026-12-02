@@ -81,7 +81,7 @@ def test_migrations_idempotent(tdb):
         second = await run_migrations(tdb)
         return first, second, await tdb.provider_configs.count_documents({})
     first, second, count = run(go())
-    assert first == ["0001_provider_configs", "0002_news_provider_configs", "0003_phase4_providers"] and second == [] and count >= 10
+    assert first == ["0001_provider_configs", "0002_news_provider_configs", "0003_phase4_providers", "0004_phase5_sec"] and second == [] and count >= 10
 
 
 class FakeFinnhub(ProviderAdapter):

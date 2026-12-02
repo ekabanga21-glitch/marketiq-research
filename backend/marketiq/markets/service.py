@@ -75,8 +75,7 @@ async def overview(db, group: str | None) -> list[dict]:
     return [await instrument_row(db, i) for i in INSTRUMENTS if not group or i["group"] == group]
 
 
-async def history(db, ids: list[str], period: str, mode: str, start: str | None, end: str | None) -> dict:
-    insts = [INSTRUMENT_MAP[i] for i in ids]
+async def history(db, insts: list[dict], period: str, mode: str, start: str | None, end: str | None) -> dict:
     out, warnings = {}, []
     for inst in insts:
         s = await series_for(db, inst["id"])

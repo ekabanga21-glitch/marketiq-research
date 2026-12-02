@@ -18,8 +18,11 @@ import MarketsPage from "@/features/markets/MarketsPage";
 import SectorsPage from "@/features/markets/SectorsPage";
 import MacroPage from "@/features/markets/MacroPage";
 import CalendarPage from "@/features/markets/CalendarPage";
+import AssetExplorerPage from "@/features/research/AssetExplorerPage";
+import WatchlistsPage from "@/features/research/WatchlistsPage";
+import PortfoliosPage from "@/features/research/PortfoliosPage";
 
-const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/assets": AssetExplorerPage, "/watchlists": WatchlistsPage, "/portfolios": PortfoliosPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();
