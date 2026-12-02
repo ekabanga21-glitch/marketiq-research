@@ -52,7 +52,7 @@ export default function NewsCenterPage() {
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState([]);
   const PAGE = 30;
-  const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 10 ? s : [...s, id]));
+  const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 5 ? s : [...s, id]));
   const pickCandidates = async () => {
     try { const { data } = await api.get("/ai/candidates", { params: { limit: 5 } }); setSelected(data.items.map((x) => x.id));
       toast.message(data.items.length ? `Selected ${data.items.length} recent unanalysed priority event(s)` : "No unanalysed events in the last 7 days"); }

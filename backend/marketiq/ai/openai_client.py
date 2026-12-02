@@ -51,7 +51,8 @@ class OpenAIResponsesClient:
                 try:
                     r = await http.post("/responses", json=payload)
                 except (httpx.TimeoutException, httpx.NetworkError) as exc:
-                    if attempt == max_retries:
+                    # Only connection failures are retried: a read timeout may already be billed by the provider.
+                    if attempt == max_retries or not isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
                         raise ProviderCallError(f"Network error: {type(exc).__name__}", attempts=attempt + 1)
                     await asyncio.sleep(self.backoff * 2 ** attempt)
                     continue

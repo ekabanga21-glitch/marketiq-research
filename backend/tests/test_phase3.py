@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from marketiq.ai.config import get_ai_settings
-from marketiq.ai.engine import AIEngine, AIUnavailable
+from marketiq.ai.engine import AIEngine
 from marketiq.ai.news_analysis import analyze_event, verify
 from marketiq.ai.openai_client import OpenAIResponsesClient
 from marketiq.ai.schemas import EventAnalysisOut, ThemesOut, strict_schema
@@ -14,8 +14,8 @@ from marketiq.ai.themes import evolution, generate
 from marketiq.core.db import ensure_indexes
 from marketiq.core.models import utcnow
 from marketiq.migrations.runner import run_migrations
-from tests.test_phase1 import _counters, _item, run, tdb  # noqa: F401
 from marketiq.news.ingest import store_item
+from tests.test_phase1 import _counters, _item, run
 
 
 def _analysis(**kw):

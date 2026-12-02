@@ -22,3 +22,4 @@
 | 15 | Shanghai (SSE) holidays are published yearly; exchange_calendars currently covers to 2026-12-31 | Strip shows "Schedule unavailable" for SSE from 2027 until the library is updated | Update `exchange_calendars` when SSE publishes the 2027 calendar |
 | 16 | Monthly budget hard-capped at $30 | Raising the cap requires a code change (owner approval) | By design |
 | 20 | Phase 2 review backlog | Edited-release refresh, multi-write consistency, failed-request usage records, retry on connection errors, lock renewal, Unclassified tab, error states in event sheet/Top Stories, extra field indexes, per-feed licensing notes | Next maintenance pass |
+| 21 | Phase 3 review backlog | Finnhub per-ticker company news (needs Phase 5 watchlists), theme filtering within saved runs, theme regenerate-with-same-evidence, article-level AI sector facets, lock renewal for long batches, token-based input estimate | Next maintenance pass |

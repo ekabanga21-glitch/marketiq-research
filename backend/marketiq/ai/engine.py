@@ -10,7 +10,12 @@ from marketiq.ai.openai_client import OpenAIResponsesClient, ProviderCallError
 from marketiq.ai.schemas import strict_schema
 from marketiq.core.config import env_configured
 from marketiq.core.models import utcnow
-from marketiq.usage.service import check_allowance, day_start, month_bounds, record_usage
+from marketiq.usage.service import (
+    check_allowance,
+    day_start,
+    month_bounds,
+    record_usage,
+)
 
 
 class AIUnavailable(Exception):

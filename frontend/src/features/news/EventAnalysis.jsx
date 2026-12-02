@@ -48,7 +48,10 @@ export function EventAnalysis({ event, analysis, sourceIndex }) {
       <div className="mt-1"><AiBadge ai={ai} testId="event-ai-status" /></div>
       {ai.error && <p className="mt-1 text-[11px] text-mq-neg" data-testid="event-ai-error">Last attempt: {ai.error}</p>}
       {!o && ai.status !== "pending" && <p className="mt-1 text-[11px] text-mq-muted">Not analysed. Nothing is sent to the AI provider until you press Analyze.</p>}
-      {o && (
+      {o?.insufficient_evidence && (
+        <p className="mt-2 text-xs text-mq-muted" data-testid="event-ai-insufficient">Insufficient evidence for analysis. {o.evidence_limitations}</p>
+      )}
+      {o && !o.insufficient_evidence && (
         <div className="mt-2 space-y-2">
           <p className="text-sm" data-testid="event-ai-summary">{o.summary}</p>
           <p className="mq-num text-[11px] text-mq-muted">{ai.model} · {ai.prompt_version} · {formatTimestamp(ai.analyzed_at, timeZone, locale)} · novelty {o.novelty} · evidence {o.evidence_quality} · speculation {o.speculation_level}</p>

@@ -2,7 +2,7 @@
 
 Paid requests require an explicit owner approval bound to the exact model, prices and limits shown at approval time.
 """
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -32,18 +32,18 @@ APPROVAL_FIELDS = ("model", "input_per_million_usd", "cached_input_per_million_u
 
 
 class AISettingsUpdate(BaseModel):
-    model: Optional[str] = Field(default=None, min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._\-]+$")
-    input_per_million_usd: Optional[float] = Field(default=None, gt=0, le=100)
-    cached_input_per_million_usd: Optional[float] = Field(default=None, ge=0, le=100)
-    output_per_million_usd: Optional[float] = Field(default=None, gt=0, le=400)
-    pricing_verified_on: Optional[str] = Field(default=None, max_length=20)
-    daily_budget_usd: Optional[float] = Field(default=None, ge=0, le=5)
-    monthly_budget_usd: Optional[float] = Field(default=None, ge=0, le=30)
-    event_max_output_tokens: Optional[int] = Field(default=None, ge=500, le=8000)
-    theme_max_output_tokens: Optional[int] = Field(default=None, ge=1000, le=12000)
-    timeout_seconds: Optional[int] = Field(default=None, ge=15, le=180)
-    max_retries: Optional[int] = Field(default=None, ge=0, le=3)
-    reasoning_effort: Optional[Literal["none", "minimal", "low", "medium"]] = None
+    model: str | None = Field(default=None, min_length=3, max_length=80, pattern=r"^[A-Za-z0-9._\-]+$")
+    input_per_million_usd: float | None = Field(default=None, gt=0, le=100)
+    cached_input_per_million_usd: float | None = Field(default=None, ge=0, le=100)
+    output_per_million_usd: float | None = Field(default=None, gt=0, le=400)
+    pricing_verified_on: str | None = Field(default=None, max_length=20)
+    daily_budget_usd: float | None = Field(default=None, ge=0, le=5)
+    monthly_budget_usd: float | None = Field(default=None, ge=0, le=30)
+    event_max_output_tokens: int | None = Field(default=None, ge=500, le=8000)
+    theme_max_output_tokens: int | None = Field(default=None, ge=1000, le=12000)
+    timeout_seconds: int | None = Field(default=None, ge=15, le=180)
+    max_retries: int | None = Field(default=None, ge=0, le=3)
+    reasoning_effort: Literal["none", "minimal", "low", "medium"] | None = None
 
 
 async def get_ai_settings(database) -> dict:

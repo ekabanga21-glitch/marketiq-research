@@ -70,3 +70,8 @@ P2: Phases 5–8, email/push alerts, Python research integration
 
 ## Phase 2 — 2026-12-02
 News engine implemented (official RSS live, Finnhub adapter awaiting key), News Center, Top Stories widget, cron collection. Phase 8 backlog: Phone Market Details, Exchange Holiday View.
+
+## Phase 3 (2026-12-02) — v0.3.0
+- AI event analysis + Market Themes (OpenAI gpt-5.4-mini, own key, approval-gated, budget-capped, manual only). Finnhub general news live. See docs/PHASE3_COMPLETION_REPORT.md.
+- Phase 8 backlog: Unclassified Review Tab, Phone Market Details, Exchange Holiday View.
+- Status: OpenAI live test pending owner approval. Phase 4 not started.

@@ -131,6 +131,6 @@ async def generate(db, period: str, filters: dict, engine: AIEngine | None = Non
         themes.sort(key=lambda x: -x["relevance_score"])
         run.update(status="insufficient_evidence" if out["insufficient_evidence"] and not themes else "generated", themes=themes,
                    limitations=out["limitations"], analysis_id=doc["_id"], estimated_cost_usd=doc.get("estimated_cost_usd"))
-    await db.theme_runs.insert_one(run)
+    await db.theme_runs.insert_one(dict(run))
     return run
 

@@ -88,7 +88,7 @@ async def revoke_ai(owner: dict = Depends(require_owner)):
 
 
 class AnalyzeRequest(BaseModel):
-    event_ids: list[str] = Field(min_length=1, max_length=10)
+    event_ids: list[str] = Field(min_length=1, max_length=5)  # initial live-test ceiling approved by the owner
     force: bool = False
 
 
@@ -111,7 +111,7 @@ async def analyze(body: AnalyzeRequest, background: BackgroundTasks, owner: dict
     if not ok:
         raise HTTPException(status_code=409, detail=reason)
     if not await _acquire_lock(db, "ai_analysis", minutes=20):
-        raise HTTPException(status_code=409, detail="An analysis batch is already running")
+        raise HTTPException(status_code=409, detail="An AI job (analysis or theme generation) is already running")
     await db.news_events.update_many({"_id": {"$in": ids}}, {"$set": {"ai.status": "pending", "ai.pending_since": utcnow()}})
     await db.news_articles.update_many({"event_id": {"$in": ids}}, {"$set": {"ai_status": "pending"}})
     await audit("ai_analyze_requested", owner["user_id"], {"events": len(ids), "force": body.force})
@@ -161,13 +161,13 @@ class ThemeRequest(BaseModel):
 
 @router.post("/themes/generate")
 async def generate_themes(body: ThemeRequest, owner: dict = Depends(require_owner)):
-    if not await _acquire_lock(db, "ai_themes", minutes=10):
-        raise HTTPException(status_code=409, detail="Theme generation already running")
+    if not await _acquire_lock(db, "ai_analysis", minutes=10):
+        raise HTTPException(status_code=409, detail="An AI job (analysis or theme generation) is already running")
     try:
         run = await generate(db, body.period, _filters(body.region, body.sector, body.industry, body.asset_class))
     except (AIUnavailable, AIOutputInvalid) as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     finally:
-        await _release_lock(db, "ai_themes")
+        await _release_lock(db, "ai_analysis")
     await audit("themes_generated", owner["user_id"], {"period": body.period, "status": run["status"]})
     return _jsonable(run)
