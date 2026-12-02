@@ -14,8 +14,10 @@ except ModuleNotFoundError:
 from marketiq.audit import audit, notify
 from marketiq.core.config import allowed_owner_emails, environment
 from marketiq.core.db import db
-from marketiq.core.models import utcnow
+from marketiq.core.models import as_utc, utcnow
+from datetime import timedelta
 
+_RECHECK_MINUTES = 15  # re-verify the owner's Clerk email at least this often
 _DENY_TTL_SECONDS = 300
 _denied: dict[str, float] = {}
 
@@ -38,7 +40,8 @@ async def require_owner(user: dict = Depends(require_user)) -> dict:
     uid, env = user["user_id"], environment()
     allowed = allowed_owner_emails()
     known = await db.owner_identity.find_one({"user_id": uid, "env": env}, {"_id": 0})
-    if known and known["email"] in allowed:
+    fresh = known and known.get("verified_at") and as_utc(known["verified_at"]) > utcnow() - timedelta(minutes=_RECHECK_MINUTES)
+    if fresh and known["email"] in allowed:
         return {"user_id": uid, "email": known["email"], "env": env}
 
     if _denied.get(uid, 0) > time.time():

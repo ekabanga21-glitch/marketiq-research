@@ -68,7 +68,7 @@ const numberField = (form, set, key, props) => (
 );
 
 export default function SettingsPage() {
-  const { prefs, prefsLoading, savePreferences, api, me } = useWorkspace();
+  const { prefs, prefsLoading, prefsError, refetchPrefs, savePreferences, api, me } = useWorkspace();
   const { setTheme } = useTheme();
   const location = useLocation();
   const [form, setForm] = useState(null);
@@ -80,14 +80,18 @@ export default function SettingsPage() {
     if (form && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
   }, [location.hash, form]);
 
+  if (prefsError && !form) {
+    return <div className="mq-panel p-4 text-sm" data-testid="settings-error">Could not load settings. <button className="text-mq-accent underline" onClick={() => refetchPrefs()} data-testid="settings-retry-button">Retry</button></div>;
+  }
   if (prefsLoading || !form) return <Skeleton className="h-96" />;
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
-  const dirty = JSON.stringify(form) !== JSON.stringify(prefs);
+  const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== prefs[k]));
+  const dirty = Object.keys(changed).length > 0;
   const openai = providers.data?.items?.find((p) => p.id === "openai");
 
   const save = async () => {
     setSaving(true);
-    try { const saved = await savePreferences(form); setForm(saved); setTheme(saved.theme); } catch {} finally { setSaving(false); }
+    try { const saved = await savePreferences(changed); setForm(saved); if (changed.theme) setTheme(saved.theme); } catch {} finally { setSaving(false); }
   };
 
   return (

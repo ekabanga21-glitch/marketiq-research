@@ -18,6 +18,8 @@ export function WorkspaceProvider({ children }) {
   const status = useQuery({ queryKey: ["system-status"], queryFn: async () => (await api.get("/system/status")).data, enabled: owner, refetchInterval: 120000 });
 
   useEffect(() => { if (prefs.data?.theme) setTheme(prefs.data.theme); }, [prefs.data?.theme, setTheme]);
+  // Signing out unmounts this provider: drop every cached private query.
+  useEffect(() => () => qc.clear(), [qc]);
 
   const savePreferences = useCallback(async (patch, { silent = false } = {}) => {
     const previous = qc.getQueryData(["preferences"]);
@@ -36,7 +38,7 @@ export function WorkspaceProvider({ children }) {
   }, [api, qc]);
 
   const value = {
-    api, me, prefs: prefs.data, prefsLoading: prefs.isLoading, status: status.data, savePreferences,
+    api, me, prefs: prefs.data, prefsLoading: prefs.isLoading, prefsError: prefs.isError, refetchPrefs: prefs.refetch, status: status.data, savePreferences,
     timeZone: prefs.data?.time_zone || "UTC", locale: prefs.data?.number_locale || "en-US",
   };
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

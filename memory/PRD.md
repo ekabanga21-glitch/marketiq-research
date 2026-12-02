@@ -51,6 +51,12 @@ docs/: README, ARCHITECTURE, ENVIRONMENT, MIGRATIONS, BACKUP_RESTORE, TESTING, R
 ## Full review
 See /app/docs/ARCHITECTURE_REVIEW.md (awaiting approval).
 
+## Phase 1 — implemented 2026-12-02 (awaiting owner approval)
+Owner-only Clerk login + server owner check, app shell (sidebar, command palette, notifications, themes, user menu, last-update indicator, disclaimer, demo banner), Overview widget framework (reorder/hide/restore, honest empty states, proxy previews), scheduled-phase views, Settings + audit log, Data Sources registry + data status legend + CSV export, API Usage + budget guard, adapter contract, security baseline, migrations, backup scripts, docs, 17 pytest tests.
+Post-test fixes: query cache cleared on sign-out, Settings saves only changed fields, Settings error/retry state, owner email re-verified every 15 min.
+Open review items: Clerk sign-up page can create accounts (refused server-side), token revocation window (~60s Clerk token life), X-Forwarded-For rate-limit keying, own-OpenAI-key entry (Phase 3), XLSX/usage/audit exports, layout PUT serialization, duplicate provider notifications, UTC option in tz picker.
+Price history research: docs/PRICE_HISTORY_RESEARCH.md (EODHD ~$20/mo recommended, needs approval).
+
 ## Backlog
 P0: Phase 1 (awaiting authorization)
 P1: Phases 2–4
