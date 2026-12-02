@@ -45,6 +45,12 @@ docs/: README, ARCHITECTURE, ENVIRONMENT, MIGRATIONS, BACKUP_RESTORE, TESTING, R
 - Cron minimum granularity and webhook timeouts — jobs must be short and idempotent.
 - MongoDB backups: documented mongodump/mongorestore procedure; verify production DB backup options at deploy.
 
+## Approved enhancements
+- Proxy-label rule: any ETF/instrument used as proxy for an index, commodity or asset class is labelled PROXY ("Proxy for X via Y") everywhere, stored as `proxy_for`.
+
+## Full review
+See /app/docs/ARCHITECTURE_REVIEW.md (awaiting approval).
+
 ## Backlog
 P0: Phase 1 (awaiting authorization)
 P1: Phases 2–4
