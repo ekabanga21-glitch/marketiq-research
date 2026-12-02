@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { pretty } from "@/features/news/quality";
+import { AI_STATUS, pretty } from "@/features/news/quality";
 
 const FACETS = [
   ["publisher", "Publisher"], ["source_type", "Source type"], ["region", "Region"], ["sectors", "Sector", "sector"],
@@ -39,6 +39,14 @@ export function NewsFilters({ facets, filters, setFilters }) {
           </Select>
         );
       })}
+      <Select value={filters.ai_status || "__all"} onValueChange={(v) => set("ai_status", v === "__all" ? "" : v)}>
+        <SelectTrigger className="h-8 w-40 bg-mq-input text-xs" data-testid="news-filter-ai-status"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="__all">AI status: all</SelectItem>{Object.entries(AI_STATUS).map(([k, v]) => <SelectItem key={k} value={k}>{v.label}</SelectItem>)}</SelectContent>
+      </Select>
+      <Select value={String(filters.min_materiality ?? "__all")} onValueChange={(v) => set("min_materiality", v === "__all" ? undefined : Number(v))}>
+        <SelectTrigger className="h-8 w-40 bg-mq-input text-xs" data-testid="news-filter-materiality"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="__all">AI materiality: any</SelectItem>{[30, 50, 70, 85].map((n) => <SelectItem key={n} value={String(n)}>AI materiality ≥ {n}</SelectItem>)}</SelectContent>
+      </Select>
       <label className="flex h-8 items-center gap-2 text-xs text-mq-muted">
         <Switch checked={filters.unread} onCheckedChange={(v) => set("unread", v)} data-testid="news-filter-unread" />Unread only
       </label>

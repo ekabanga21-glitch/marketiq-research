@@ -18,6 +18,11 @@ class UsageRecord(BaseDocument):
     estimated_cost_usd: float = 0.0
     success: bool = True
     status_code: Optional[int] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    retries: Optional[int] = None
+    reserved_usd: Optional[float] = None
+    model: Optional[str] = None
     occurred_at: datetime
 
 

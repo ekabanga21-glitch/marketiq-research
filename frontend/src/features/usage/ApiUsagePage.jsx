@@ -49,6 +49,19 @@ export default function ApiUsagePage() {
         </div>
       </div>
 
+      {data.ai && (
+        <section className="mq-panel p-4" data-testid="api-usage-ai">
+          <h2 className="text-sm font-semibold uppercase tracking-tight">AI usage (OpenAI · {data.ai.model})</h2>
+          <div className="mq-num mt-2 grid gap-2 text-xs sm:grid-cols-4">
+            <span>Requests: {formatNumber(data.ai.requests, locale)} ({data.ai.failed} failed, {data.ai.retries} retries)</span>
+            <span>Tokens: {formatNumber(data.ai.input_tokens, locale)} in / {formatNumber(data.ai.output_tokens, locale)} out</span>
+            <span data-testid="api-usage-ai-today">Today: {formatUsd(data.ai.today_cost_usd, locale, 4)} / {formatUsd(data.ai.daily_budget_usd, locale)}</span>
+            <span data-testid="api-usage-ai-month">Month: {formatUsd(data.ai.month_cost_usd, locale, 4)} / {formatUsd(data.ai.monthly_budget_usd, locale)}</span>
+          </div>
+          <p className="mt-2 text-[11px] text-mq-muted">Prices: ${data.ai.input_per_million_usd}/1M input, ${data.ai.output_per_million_usd}/1M output · {data.ai.approved ? "Paid requests approved" : "Paid requests not approved"}. {data.ai.note}</p>
+        </section>
+      )}
+
       <section className="mq-panel p-4">
         <h2 className="text-sm font-semibold uppercase tracking-tight">Daily requests this month</h2>
         <div className="mt-3 h-44" data-testid="api-usage-daily-chart">
@@ -97,7 +110,7 @@ export default function ApiUsagePage() {
             {data.history.map((h) => (
               <li key={h.id} className="mq-num flex gap-3 py-1.5 text-xs">
                 <span className="text-mq-muted">{formatTimestamp(h.occurred_at, timeZone, locale)}</span><span>{h.provider_id}</span>
-                <span className="text-mq-muted">{h.operation}</span><span className="ml-auto">{h.success ? "OK" : `ERR ${h.status_code ?? ""}`}</span>
+                <span className="text-mq-muted">{h.operation}</span>{h.input_tokens != null && <span className="text-mq-muted">{h.input_tokens}+{h.output_tokens} tok · {formatUsd(h.estimated_cost_usd, locale, 4)}</span>}<span className="ml-auto">{h.success ? "OK" : `ERR ${h.status_code ?? ""}`}</span>
               </li>
             ))}
           </ul>

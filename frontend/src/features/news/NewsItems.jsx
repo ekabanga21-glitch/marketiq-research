@@ -8,6 +8,7 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 import { errorMessage } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import { QUALITY, RELATION, pretty } from "@/features/news/quality";
+import { EventAnalysis } from "@/features/news/EventAnalysis";
 
 export function ArticleCard({ a, compact = false }) {
   const { api, timeZone, locale } = useWorkspace();
@@ -22,6 +23,7 @@ export function ArticleCard({ a, compact = false }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusPill tone={q.tone} label={q.label} testId={`article-quality-${a.id}`} />
         {a.quality_override && <span className="font-mono text-[9px] uppercase text-mq-warn">Manual override</span>}
+        {!a.quality_override && a.quality_ai && <span className="font-mono text-[9px] uppercase text-mq-accent">AI-assessed</span>}
         <span className="font-mono text-[10px] uppercase text-mq-muted">{RELATION[a.relation]}</span>
         <span className="font-mono text-[10px] uppercase text-mq-muted">· {pretty(a.content_type)}</span>
       </div>
@@ -45,7 +47,7 @@ export function ArticleCard({ a, compact = false }) {
         <Select value={a.quality_override || "none"} onValueChange={(v) => patch({ quality_override: v })}>
           <SelectTrigger className="h-6 w-44 bg-mq-input text-[11px]" data-testid={`article-override-${a.id}`}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">Rule-based ({QUALITY[a.quality]?.label})</SelectItem>
+            <SelectItem value="none">{a.quality_ai ? `AI (${QUALITY[a.quality_ai]?.label}) · rules: ${QUALITY[a.quality]?.label}` : `Rule-based (${QUALITY[a.quality]?.label})`}</SelectItem>
             {Object.entries(QUALITY).map(([k, v]) => <SelectItem key={k} value={k}>Override: {v.label}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -56,18 +58,22 @@ export function ArticleCard({ a, compact = false }) {
 
 export function EventSheet({ eventId, onClose }) {
   const { api, timeZone, locale } = useWorkspace();
-  const { data } = useQuery({ queryKey: ["news", "event", eventId], queryFn: async () => (await api.get(`/news/events/${eventId}`)).data, enabled: !!eventId });
+  const { data, isError, error } = useQuery({ queryKey: ["news", "event", eventId], queryFn: async () => (await api.get(`/news/events/${eventId}`)).data, enabled: !!eventId,
+    refetchInterval: (q) => (q.state.data?.event?.ai?.status === "pending" ? 4000 : false) });
+  const sourceIndex = Object.fromEntries((data?.articles || []).filter((a) => a.relation !== "duplicate").map((a, i) => [a.id, `S${i + 1} ${a.publisher}`]));
   return (
     <Sheet open={!!eventId} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl" data-testid="news-event-sheet">
-        <SheetHeader><SheetTitle className="text-base">{data?.event.headline || "Loading…"}</SheetTitle></SheetHeader>
+        <SheetHeader><SheetTitle className="text-base">{data?.event.headline || (isError ? "Could not load event" : "Loading…")}</SheetTitle></SheetHeader>
+        {isError && <p className="mt-2 text-xs text-mq-neg">{errorMessage(error)}</p>}
         {data && (
           <div className="mt-3 space-y-3">
             <p className="mq-num text-[11px] text-mq-muted">
               {data.event.article_count} source report(s) · {data.event.publishers.join(", ")} · first {formatTimestamp(data.event.first_published_at, timeZone, locale)}
             </p>
-            <p className="text-[11px] text-mq-muted">AI analysis: not performed (scheduled for Phase 3). Classification below is rule-based, not a verified market-impact assessment.</p>
-            <div data-testid="news-event-sources">{data.articles.map((a) => <ArticleCard key={a.id} a={{ ...a, effective_quality: a.quality_override || a.quality }} />)}</div>
+            <EventAnalysis event={data.event} analysis={data.analysis} sourceIndex={sourceIndex} />
+            <p className="mq-eyebrow">Sources ({data.articles.length}) — rule-based classification shown per source; your overrides take precedence over AI and rules</p>
+            <div data-testid="news-event-sources">{data.articles.map((a) => <ArticleCard key={a.id} a={a} />)}</div>
           </div>
         )}
       </SheetContent>

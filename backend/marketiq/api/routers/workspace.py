@@ -21,7 +21,7 @@ router = APIRouter()
 
 WIDGET_IDS = [
     "global_indices", "treasury_yields", "commodities", "currencies", "volatility", "sector_performance",
-    "market_charts", "economic_releases", "top_stories", "watchlist_developments", "daily_briefing",
+    "market_charts", "economic_releases", "top_stories", "top_themes", "watchlist_developments", "daily_briefing",
     "upcoming_catalysts", "system_status",
 ]
 DEFAULT_LAYOUT = [{"id": w, "visible": True} for w in WIDGET_IDS]

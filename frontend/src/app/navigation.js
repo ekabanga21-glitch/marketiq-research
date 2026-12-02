@@ -3,7 +3,7 @@ import {
   Search, ListChecks, Sparkles, Network, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
 } from "lucide-react";
 
-export const CURRENT_PHASE = 2;
+export const CURRENT_PHASE = 3;
 
 export const NAV_SECTIONS = [
   {
@@ -11,7 +11,7 @@ export const NAV_SECTIONS = [
     items: [
       { key: "overview", label: "Overview", path: "/", icon: LayoutDashboard, phase: 1 },
       { key: "news-center", label: "News Center", path: "/news", icon: Newspaper, phase: 2,
-        scope: ["Aggregated financial news with publisher, author, timestamp and original URL", "Deduplication by normalized URL, content hash and headline similarity", "Event grouping preserving every source link", "Advanced search and filters, saved/read status, archive", "AI analysis added in Phase 3 (limited-source labelling)"] },
+        scope: ["Aggregated financial news with publisher, author, timestamp and original URL", "Deduplication by normalized URL, content hash and headline similarity", "Event grouping preserving every source link", "Advanced search and filters, saved/read status, archive", "AI event analysis (manual, budget-capped, headline/description evidence only)"] },
       { key: "markets", label: "Markets", path: "/markets", icon: CandlestickChart, phase: 4,
         scope: ["Global equity indices, yields, commodities, FX, volatility", "Source, timestamp, currency and live/delayed/EOD status on every observation", "ETF proxies always labelled PROXY"] },
       { key: "sectors", label: "Sectors", path: "/sectors", icon: PieChart, phase: 4,

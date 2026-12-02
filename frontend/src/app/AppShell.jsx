@@ -13,8 +13,9 @@ import DataSourcesPage from "@/features/data-sources/DataSourcesPage";
 import ApiUsagePage from "@/features/usage/ApiUsagePage";
 import SettingsPage from "@/features/settings/SettingsPage";
 import NewsCenterPage from "@/features/news/NewsCenterPage";
+import ThemesPage from "@/features/themes/ThemesPage";
 
-const BUILT = { "/news": NewsCenterPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();

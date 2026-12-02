@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Layers, RefreshCw } from "lucide-react";
+import { AlertTriangle, Layers, RefreshCw, Sparkles } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { AiBadge, requestAnalysis } from "@/features/news/EventAnalysis";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/data/DataBadge";
@@ -20,18 +22,23 @@ function Stat({ label, value, testId }) {
   return <div><p className="mq-eyebrow">{label}</p><p className="mq-num text-sm" data-testid={testId}>{value}</p></div>;
 }
 
-function EventRow({ e, onOpen, timeZone, locale }) {
+function EventRow({ e, onOpen, timeZone, locale, selected, onSelect }) {
   const q = QUALITY[e.effective_quality] || QUALITY.unclassified;
   return (
-    <button type="button" onClick={() => onOpen(e.id)} className="block w-full border-b border-mq-line px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-mq-hover" data-testid={`news-event-${e.id}`}>
+    <div className="flex items-start gap-2 border-b border-mq-line px-3 py-2.5 last:border-0 hover:bg-mq-hover">
+    <Checkbox checked={selected} onCheckedChange={() => onSelect(e.id)} className="mt-1" aria-label="Select for AI analysis" data-testid={`news-event-select-${e.id}`} />
+    <button type="button" onClick={() => onOpen(e.id)} className="block min-w-0 flex-1 text-left" data-testid={`news-event-${e.id}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusPill tone={q.tone} label={q.label} />
+        <AiBadge ai={e.ai} testId={`news-event-ai-${e.id}`} />
         <span className="font-mono text-[10px] uppercase text-mq-muted">{pretty(e.category)}</span>
         {e.article_count > 1 && <span className="inline-flex items-center gap-1 font-mono text-[10px] text-mq-accent"><Layers className="h-3 w-3" />{e.article_count} sources</span>}
       </div>
       <p className="mt-1 text-sm font-medium">{e.headline}</p>
+      {e.ai?.summary && <p className="mt-0.5 line-clamp-2 text-xs text-mq-muted">AI: {e.ai.summary}</p>}
       <p className="mq-num mt-0.5 text-[11px] text-mq-muted">{e.publishers.join(", ")} · {formatTimestamp(e.last_published_at, timeZone, locale)} · {e.regions.join(", ")}</p>
     </button>
+    </div>
   );
 }
 
@@ -43,19 +50,28 @@ export default function NewsCenterPage() {
   const [openEvent, setOpenEvent] = useState(null);
   const [collecting, setCollecting] = useState(false);
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState([]);
   const PAGE = 30;
+  const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 10 ? s : [...s, id]));
+  const pickCandidates = async () => {
+    try { const { data } = await api.get("/ai/candidates", { params: { limit: 5 } }); setSelected(data.items.map((x) => x.id));
+      toast.message(data.items.length ? `Selected ${data.items.length} recent unanalysed priority event(s)` : "No unanalysed events in the last 7 days"); }
+    catch (err) { toast.error(errorMessage(err)); }
+  };
 
   const stats = useQuery({ queryKey: ["news", "stats"], queryFn: async () => (await api.get("/news/stats")).data });
   const params = Object.fromEntries(Object.entries({
     ...presetRange(filters.preset, filters), q: filters.q, publisher: filters.publisher, source_type: filters.source_type, region: filters.region,
     sector: filters.sector, industry: filters.industry, asset_class: filters.asset_class, category: filters.category, ticker: filters.ticker,
     unread: filters.unread || undefined, quality: QUALITY[tab] ? tab : undefined, saved: tab === "saved" || undefined,
+    ai_status: filters.ai_status, min_materiality: filters.min_materiality,
     sort: tab === "priority" ? "priority" : "latest", limit: PAGE, skip: page * PAGE,
   }).filter(([, v]) => v));
   const articleMode = tab === "latest" || tab === "saved";
   const list = useQuery({
     queryKey: ["news", articleMode ? "articles" : "events", params],
     queryFn: async () => (await api.get(articleMode ? "/news/articles" : "/news/events", { params })).data,
+    refetchInterval: (q) => (q.state.data?.items?.some((e) => e.ai?.status === "pending") ? 5000 : false),
   });
 
   const collect = async () => {
@@ -76,11 +92,18 @@ export default function NewsCenterPage() {
         <div>
           <p className="mq-eyebrow">Intelligence · News Center</p>
           <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">News Center</h1>
-          <p className="mt-1 text-xs text-mq-muted">Headlines and publisher descriptions only. Classifications are transparent keyword rules, not judgements of truth or market impact.</p>
+          <p className="mt-1 text-xs text-mq-muted">Headlines and publisher descriptions only. Classification precedence: your override → AI assessment → keyword rules. Neither rules nor AI scores are verified market impact.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={pickCandidates} data-testid="news-pick-candidates">Select top 5 to analyse</Button>
+        <Button size="sm" variant="secondary" className="h-8 text-xs" disabled={!selected.length} data-testid="news-analyze-selected"
+          onClick={async () => { await requestAnalysis(api, qc, selected); setSelected([]); }}>
+          <Sparkles className="mr-1.5 h-3.5 w-3.5" />Analyze selected ({selected.length})
+        </Button>
         <Button size="sm" className="h-8 text-xs" onClick={collect} disabled={collecting} data-testid="news-collect-button">
           <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${collecting ? "animate-spin" : ""}`} />{collecting ? "Collecting…" : "Collect now"}
         </Button>
+        </div>
       </div>
 
       {s && (
@@ -123,7 +146,7 @@ export default function NewsCenterPage() {
         {list.data?.items?.length === 0 && <p className="p-4 text-xs text-mq-muted" data-testid="news-empty">No stored news matches these filters.</p>}
         {articleMode
           ? <div className="px-3">{list.data?.items?.map((a) => <ArticleCard key={a.id} a={a} />)}</div>
-          : list.data?.items?.map((e) => <EventRow key={e.id} e={e} onOpen={setOpenEvent} timeZone={timeZone} locale={locale} />)}
+          : list.data?.items?.map((e) => <EventRow key={e.id} e={e} onOpen={setOpenEvent} timeZone={timeZone} locale={locale} selected={selected.includes(e.id)} onSelect={toggleSelect} />)}
         {list.data && list.data.total > PAGE && (
           <div className="flex items-center justify-between border-t border-mq-line px-3 py-2 text-xs" data-testid="news-pagination">
             <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={page === 0} onClick={() => setPage((p) => p - 1)} data-testid="news-page-prev">Previous</Button>

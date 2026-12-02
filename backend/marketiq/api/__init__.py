@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 
-from marketiq.api.routers import news, sources, workspace
+from marketiq.api.routers import intelligence, news, sources, workspace
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(workspace.router)
 api_router.include_router(sources.router)
 api_router.include_router(news.router)
+api_router.include_router(intelligence.router)

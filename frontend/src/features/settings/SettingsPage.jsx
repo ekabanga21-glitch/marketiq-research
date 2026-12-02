@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -79,7 +77,6 @@ export default function SettingsPage() {
   const touchedRef = useRef(touched);
   formRef.current = form;
   touchedRef.current = touched;
-  const providers = useQuery({ queryKey: ["providers"], queryFn: async () => (await api.get("/providers")).data });
 
   useEffect(() => {
     if (prefs) setForm((f) => (f ? { ...prefs, ...Object.fromEntries([...touched].map((k) => [k, f[k]])) } : prefs));
@@ -96,7 +93,6 @@ export default function SettingsPage() {
   // Only fields edited on this page are sent, so top-bar theme/sidebar/demo changes are never overwritten.
   const changed = Object.fromEntries([...touched].filter((k) => form[k] !== prefs[k]).map((k) => [k, form[k]]));
   const dirty = Object.keys(changed).length > 0;
-  const openai = providers.data?.items?.find((p) => p.id === "openai");
 
   const save = async () => {
     setSaving(true);
@@ -146,21 +142,8 @@ export default function SettingsPage() {
         </Field>
       </Section>
 
-      <Section id="ai" title="AI key mode" description="AI features begin in Phase 3. Keys are never stored in the browser or shown in responses.">
-        <RadioGroup value={form.ai_key_mode} onValueChange={(v) => set("ai_key_mode", v)} className="md:col-span-2" data-testid="settings-ai-key-mode">
-          <label className="flex items-start gap-3 rounded-[3px] border border-mq-line p-3 hover:bg-mq-hover">
-            <RadioGroupItem value="emergent_universal" data-testid="settings-ai-mode-universal" className="mt-0.5" />
-            <span><span className="text-sm">Emergent universal key</span><span className="block text-xs text-mq-muted">Billed from your Emergent balance. No OpenAI account needed.</span></span>
-          </label>
-          <label className="flex items-start gap-3 rounded-[3px] border border-mq-line p-3 hover:bg-mq-hover">
-            <RadioGroupItem value="own_openai" data-testid="settings-ai-mode-own" className="mt-0.5" />
-            <span><span className="text-sm">My own OpenAI key</span><span className="block text-xs text-mq-muted">Billed by OpenAI. The key is requested in a secure card when AI is enabled — never pasted into chat or this page.</span></span>
-          </label>
-        </RadioGroup>
+      <Section id="ai" title="AI engine (OpenAI)" description="Your own OpenAI key, stored server-side only. Paid requests require your explicit approval of the model, prices and limits below.">
         <AiEngineStatus />
-        <p className="text-xs md:col-span-2" data-testid="settings-ai-key-status">
-          Key status for saved mode: <span className={openai?.key_configured ? "text-mq-pos" : "text-mq-warn"}>{openai ? (openai.key_configured ? "Configured on server" : "Not configured yet (expected before Phase 3)") : "—"}</span>
-        </p>
       </Section>
 
       <Section id="collection" title="Collection & budgets" description="Used by the budget guard: requests are automatically suspended when the monthly budget is reached.">

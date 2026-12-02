@@ -28,9 +28,12 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("content_hash", ASCENDING)], name="content_hash"),
         IndexModel([("published_at", DESCENDING)], name="published_desc"),
         IndexModel([("event_id", ASCENDING)], name="event_id"),
+        IndexModel([("ai_status", ASCENDING)], name="ai_status"),
         IndexModel([("headline", TEXT), ("description", TEXT), ("publisher", TEXT)], name="article_text"),
     ],
     "news_events": [IndexModel([("last_published_at", DESCENDING)], name="last_published_desc"), IndexModel([("quality", ASCENDING)], name="quality")],
+    "theme_runs": [IndexModel([("period", ASCENDING), ("generated_at", DESCENDING)], name="period_generated")],
+    "ai_reservations": [IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created")],
     "ingestion_runs": [IndexModel([("started_at", DESCENDING)], name="started_desc")],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], name="run_id", unique=True)],
     "ai_analyses": [

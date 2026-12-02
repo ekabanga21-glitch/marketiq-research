@@ -11,6 +11,7 @@ export const WIDGETS = {
   market_charts: { title: "Market Performance Charts", phase: 4, wide: true, source: "Historical price provider (selection pending)", note: "Requires a licensed historical price source — see Data Sources." },
   economic_releases: { title: "Important Economic Releases", phase: 4, source: "FRED · BLS · BEA", note: "Actual, previous and consensus where available; observation vs publication dates." },
   top_stories: { title: "Top Market-Moving Stories", phase: 2, wide: true, source: "Stored news events", live: true, body: "top_stories" },
+  top_themes: { title: "Top Market Themes", phase: 3, wide: true, source: "Generated market themes", live: true, body: "top_themes" },
   watchlist_developments: { title: "Watchlist Developments", phase: 5, source: "Internal", note: "News and catalysts for your watchlist assets." },
   daily_briefing: { title: "Daily Intelligence Briefing", phase: 7, wide: true, source: "MarketIQ briefings", note: "Generated only when sufficient underlying data exists." },
   upcoming_catalysts: { title: "Upcoming Market Catalysts", phase: 4, source: "Finnhub calendars · FRED", note: "Earnings, central bank meetings and scheduled releases in your time zone." },

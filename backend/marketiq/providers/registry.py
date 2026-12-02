@@ -31,7 +31,7 @@ class ProviderDefinition(BaseModel):
 PROVIDERS: list[ProviderDefinition] = [
     ProviderDefinition(
         id="finnhub", name="Finnhub", category="News · Quotes · Calendars",
-        coverage="Company & general market news, US stock quotes, earnings and IPO calendars, basic company profiles. Many datasets (historical candles, standardized financials, most international data) are premium.",
+        coverage="Company & general market news (general, forex, crypto, merger categories), US stock quotes, earnings and IPO calendars, basic company profiles. Many datasets (historical candles, standardized financials, most international data) are premium.",
         regions="Primarily US on the free tier", freshness="Quotes real-time or delayed depending on exchange licensing; news near real-time",
         rate_limit="60 calls/min; 30 calls/s burst (all plans)", default_daily_request_limit=2000,
         licensing="Free tier for personal use; redistribution/commercial use requires a paid plan",
@@ -80,12 +80,12 @@ PROVIDERS: list[ProviderDefinition] = [
         docs_url="https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
     ),
     ProviderDefinition(
-        id="openai", name="OpenAI (via Emergent universal key or own key)", category="AI analysis",
+        id="openai", name="OpenAI (owner's own key)", category="AI analysis",
         coverage="Structured news analysis, briefings, research assistant", regions="n/a",
         freshness="n/a (analysis of stored data only)", rate_limit="Governed by daily AI limit and monthly budget",
         default_daily_request_limit=150, licensing="Usage-based billing",
-        deployment_notes="Key mode selected in Settings; key stored server-side only", cost="Usage-based (estimated ~$8–17/month total AI)",
-        key_env=None, key_label="Emergent universal key or OPENAI_API_KEY", planned_phase=3, approved=True,
+        deployment_notes="Paid requests only after owner approval of model, prices and limits (Settings → AI engine); key stored server-side only",
+        cost="Usage-based; app-side caps default $0.25/day and $5/month", key_env="OPENAI_API_KEY", key_label="OpenAI API key", planned_phase=3, approved=True,
         approval_note="Approved by owner", docs_url="https://platform.openai.com/docs",
     ),
     ProviderDefinition(

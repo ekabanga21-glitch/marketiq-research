@@ -23,19 +23,19 @@ GROUP_WINDOW = timedelta(hours=48)
 SIMILARITY_THRESHOLD = 0.5
 
 
-async def _acquire_lock(db, minutes: int = 10) -> bool:
+async def _acquire_lock(db, lock_id: str = LOCK_ID, minutes: int = 10) -> bool:
     now = utcnow()
     try:
         doc = await db.job_locks.find_one_and_update(
-            {"_id": LOCK_ID, "locked_until": {"$lt": now}}, {"$set": {"locked_until": now + timedelta(minutes=minutes)}},
+            {"_id": lock_id, "locked_until": {"$lt": now}}, {"$set": {"locked_until": now + timedelta(minutes=minutes)}},
             upsert=True, return_document=ReturnDocument.AFTER)
         return doc is not None
     except DuplicateKeyError:
         return False
 
 
-async def _release_lock(db) -> None:
-    await db.job_locks.update_one({"_id": LOCK_ID}, {"$set": {"locked_until": utcnow()}})
+async def _release_lock(db, lock_id: str = LOCK_ID) -> None:
+    await db.job_locks.update_one({"_id": lock_id}, {"$set": {"locked_until": utcnow()}})
 
 
 async def _find_event(db, item: RawItem) -> tuple[dict | None, float]:
@@ -43,7 +43,7 @@ async def _find_event(db, item: RawItem) -> tuple[dict | None, float]:
     best, score = None, 0.0
     is_update = bool(UPDATE.search(item.headline))
     nums = set(NUMBER.findall(item.headline))
-    async for ev in db.news_events.find({"last_published_at": window}, {"headline": 1, "headlines": 1, "publishers": 1, "article_count": 1}).limit(500):
+    async for ev in db.news_events.find({"last_published_at": window}, {"headline": 1, "headlines": 1, "publishers": 1, "article_count": 1, "quality": 1, "ai": 1}).limit(500):
         # Same-publisher items are separate releases unless explicitly an update; differing numbers/dates mean different events.
         if item.publisher in ev.get("publishers", []) and not is_update:
             continue
@@ -95,13 +95,13 @@ async def store_item(db, item: RawItem, counters: dict) -> None:
             "headline": headline, "headlines": [headline], "first_published_at": item.published_at, "last_published_at": item.published_at,
             "created_at": now, "updated_at": now, "article_count": 0, "publishers": [], "source_types": [], "regions": [], "tickers": [],
             "asset_classes": [], "category": cls["category"], "quality": cls["quality"], "quality_reasons": cls["quality_reasons"],
-            # Phase 3 placeholders — populated only by the AI engine once activated.
-            "ai": {"status": "not_analyzed", "summary": None, "impact": None, "entities": None, "themes": None,
-                   "supply_chain": None, "confidence": None, "evidence_refs": [], "model": None, "analyzed_at": None},
+            "ai": {"status": "not_analyzed"},
         }
         event = {"_id": (await db.news_events.insert_one(event_doc)).inserted_id, **event_doc}
         counters["events_created"] += 1
     article["event_id"] = event["_id"]
+    ev_ai = event.get("ai") or {}
+    article.update(ai_status=ev_ai.get("status", "not_analyzed"), quality_ai=ev_ai.get("quality"), ai_materiality=ev_ai.get("materiality"))
     try:
         await db.news_articles.insert_one(article)
     except DuplicateKeyError:
@@ -112,6 +112,7 @@ async def store_item(db, item: RawItem, counters: dict) -> None:
     best = min([event.get("quality", "unclassified"), cls["quality"]], key=QUALITY_ORDER.index) if relation != "duplicate" else event.get("quality")
     await db.news_events.update_one({"_id": event["_id"]}, {
         "$inc": {"article_count": 1}, "$set": {"updated_at": now, "quality": best,
+                                                **({"ai.outdated": True} if relation != "duplicate" and ev_ai.get("analysis_id") else {}),
                                                 **({"quality_reasons": cls["quality_reasons"]} if best == cls["quality"] and relation != "duplicate" else {})},
         "$max": {"last_published_at": item.published_at}, "$min": {"first_published_at": item.published_at},
         "$addToSet": {"publishers": item.publisher, "source_types": item.source_type, "regions": item.region,

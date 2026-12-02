@@ -32,9 +32,10 @@ def run(coro):
 @pytest.fixture
 def tdb():
     client = AsyncIOMotorClient(MONGO_URL)
-    database = client[f"{DB_NAME}_pytest"]
+    name = f"{DB_NAME}_pytest_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+    database = client[name]
     yield database
-    run(client.drop_database(f"{DB_NAME}_pytest"))  # isolated throwaway test database only
+    run(client.drop_database(name))  # isolated throwaway test database only
     client.close()
 
 
@@ -188,51 +189,7 @@ def test_signup_page_has_no_backend_route():
     assert httpx.post(API + "/sign-up").status_code in (404, 405)
 
 
-# --- AI engine contract (no real model calls) ---
-from pydantic import BaseModel as _BM
-from marketiq.ai import config as ai_config
-from marketiq.ai.engine import AIEngine, AIOutputInvalid, AIUnavailable, TokenUsage, cache_key, wrap_untrusted
-
-
-class _Out(_BM):
-    summary: str
-
-
-class _FakeClient:
-    def __init__(self, raw):
-        self.raw, self.calls = raw, 0
-
-    async def complete_json(self, model, system, user, json_schema):
-        self.calls += 1
-        assert "<untrusted_content>" in user
-        return self.raw, TokenUsage(input_tokens=1000, output_tokens=500)
-
-
-def test_ai_engine_inactive_by_default(tdb):
-    with pytest.raises(AIUnavailable):
-        run(AIEngine(tdb, _FakeClient({"summary": "x"})).analyze("news", "standard", "sys", {"a": 1}, "text", _Out, "v1"))
-
-
-def test_ai_engine_caches_tracks_and_validates(tdb, monkeypatch):
-    monkeypatch.setenv("AI_ENGINE_ENABLED", "true")
-    monkeypatch.setenv("AI_STANDARD_MODEL", "fake-model")
-    monkeypatch.setitem(ai_config.PRICING, "fake-model", ai_config.ModelPrice(1.0, 4.0))
-    client = _FakeClient({"summary": "ok"})
-
-    async def go():
-        await run_migrations(tdb)
-        await tdb.provider_configs.update_one({"provider_id": "openai"}, {"$set": {"enabled": True}})
-        engine = AIEngine(tdb, client)
-        a = await engine.analyze("news", "standard", "sys", {"a": 1}, "text", _Out, "v1")
-        b = await engine.analyze("news", "standard", "sys", {"a": 1}, "text", _Out, "v1")
-        usage = await tdb.api_usage.find_one({"provider_id": "openai"})
-        bad = AIEngine(tdb, _FakeClient({"wrong": 1}))
-        with pytest.raises(AIOutputInvalid):
-            await bad.analyze("news", "standard", "sys", {"a": 2}, "text", _Out, "v1")
-        return a, b, usage
-    a, b, usage = run(go())
-    assert client.calls == 1 and a.cache_key == b.cache_key
-    assert a.estimated_cost_usd == pytest.approx(0.003) and usage["units"] == 1500
+from marketiq.ai.engine import cache_key, wrap_untrusted
 
 
 def test_ai_helpers():

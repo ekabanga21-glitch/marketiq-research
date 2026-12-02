@@ -8,7 +8,7 @@ DEFAULT_PREFERENCES = {
     "time_zone": "America/New_York",
     "theme": "dark",
     "number_locale": "en-US",
-    "ai_key_mode": "emergent_universal",
+    "ai_key_mode": "own_openai",
     "news_collection_interval_minutes": 30,
     "daily_ai_limit": 150,
     "monthly_budget_usd": 30.0,

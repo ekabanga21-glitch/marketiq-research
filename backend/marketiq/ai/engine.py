@@ -1,17 +1,16 @@
-"""Model-independent AI analysis engine: structured outputs, caching, token/cost tracking, limits.
-
-Phase 1 ships the contract only. `AIEngine.analyze` refuses to run while the engine is inactive.
-"""
+"""Model-independent AI execution: approval gate, cache, budget reservation, validation and usage reconciliation."""
 import hashlib
 import json
-from datetime import datetime
-from typing import Any, Protocol
+from datetime import timedelta
 
 from pydantic import BaseModel, ValidationError
 
-from marketiq.ai.config import PRICING, ai_enabled, estimate_cost_usd, model_for
-from marketiq.core.models import BaseDocument, utcnow
-from marketiq.usage.service import check_allowance, record_usage
+from marketiq.ai.config import cost_usd, get_ai_settings
+from marketiq.ai.openai_client import OpenAIResponsesClient, ProviderCallError
+from marketiq.ai.schemas import strict_schema
+from marketiq.core.config import env_configured
+from marketiq.core.models import utcnow
+from marketiq.usage.service import check_allowance, day_start, month_bounds, record_usage
 
 
 class AIUnavailable(Exception):
@@ -20,29 +19,6 @@ class AIUnavailable(Exception):
 
 class AIOutputInvalid(Exception):
     pass
-
-
-class TokenUsage(BaseModel):
-    input_tokens: int
-    output_tokens: int
-
-
-class ModelClient(Protocol):
-    """Implemented per vendor in Phase 3 (e.g. via the Emergent universal key or the owner's OpenAI key)."""
-
-    async def complete_json(self, model: str, system: str, user: str, json_schema: dict) -> tuple[dict, TokenUsage]: ...
-
-
-class AIAnalysis(BaseDocument):
-    cache_key: str
-    task: str
-    tier: str
-    model: str
-    prompt_version: str
-    output: dict[str, Any]
-    usage: TokenUsage
-    estimated_cost_usd: float
-    created_at: datetime
 
 
 def wrap_untrusted(text: str) -> str:
@@ -57,38 +33,70 @@ def cache_key(task: str, model: str, prompt_version: str, payload: dict) -> str:
     return hashlib.sha256(body.encode()).hexdigest()
 
 
+async def ai_spend(database, since) -> tuple[float, float]:
+    rows = await database.api_usage.aggregate([{"$match": {"provider_id": "openai", "occurred_at": {"$gte": since}}},
+                                               {"$group": {"_id": None, "t": {"$sum": "$estimated_cost_usd"}}}]).to_list(1)
+    res = await database.ai_reservations.aggregate([{"$match": {"status": "pending", "created_at": {"$gte": utcnow() - timedelta(minutes=15)}}},
+                                                    {"$group": {"_id": None, "t": {"$sum": "$estimated_cost_usd"}}}]).to_list(1)
+    return (rows[0]["t"] if rows else 0.0), (res[0]["t"] if res else 0.0)
+
+
+async def availability(database) -> tuple[bool, str]:
+    s = await get_ai_settings(database)
+    if not env_configured("OPENAI_API_KEY"):
+        return False, "OpenAI API key not configured"
+    if not s["approved"]:
+        return False, "Awaiting owner approval of model, pricing and limits"
+    return await check_allowance(database, "openai")
+
+
 class AIEngine:
-    def __init__(self, database, client: ModelClient | None = None):
+    def __init__(self, database, client=None):
         self.db = database
-        self.client = client
+        self.client = client or OpenAIResponsesClient()
 
-    async def analyze(self, task: str, tier: str, system: str, payload: dict, untrusted_text: str,
-                      output_model: type[BaseModel], prompt_version: str) -> AIAnalysis:
-        model = model_for(tier)
-        if not ai_enabled() or self.client is None or model is None:
-            raise AIUnavailable("AI engine is inactive (scheduled for Phase 3)")
-        if model not in PRICING:
-            raise AIUnavailable(f"No price configured for {model}; cost tracking would be impossible")
-
-        key = cache_key(task, model, prompt_version, payload)
+    async def run(self, *, task: str, key: str, system: str, user: str, output_model: type[BaseModel],
+                  max_tokens_field: str, meta: dict) -> dict:
         cached = await self.db.ai_analyses.find_one({"cache_key": key})
         if cached:
-            return AIAnalysis.from_mongo(cached)
-
-        allowed, reason = await check_allowance(self.db, "openai")
-        if not allowed:
+            return cached
+        ok, reason = await availability(self.db)
+        if not ok:
             raise AIUnavailable(reason)
-
-        raw, usage = await self.client.complete_json(model, system, wrap_untrusted(untrusted_text), output_model.model_json_schema())
-        cost = estimate_cost_usd(model, usage.input_tokens, usage.output_tokens)
-        await record_usage(self.db, provider_id="openai", category="ai", operation=f"{task}:{tier}", units=usage.input_tokens + usage.output_tokens,
-                           unit_type="tokens", estimated_cost_usd=cost, success=True)
+        s = await get_ai_settings(self.db)
+        user = wrap_untrusted(user)
+        max_out = s[max_tokens_field]
+        reserve = cost_usd(s, (len(system) + len(user)) // 3 + 100, max_out)  # worst case: full output budget
+        now = utcnow()
+        day_spent, reserved = await ai_spend(self.db, day_start(now))
+        if day_spent + reserved + reserve > s["daily_budget_usd"]:
+            raise AIUnavailable(f"Daily AI budget (${s['daily_budget_usd']:.2f}) would be exceeded by this request (est. up to ${reserve:.4f})")
+        month_spent, _ = await ai_spend(self.db, month_bounds(now)[0])
+        if month_spent + reserved + reserve > s["monthly_budget_usd"]:
+            raise AIUnavailable(f"Monthly AI budget (${s['monthly_budget_usd']:.2f}) would be exceeded by this request")
+        rid = (await self.db.ai_reservations.insert_one({"task": task, "estimated_cost_usd": reserve, "status": "pending", "created_at": now})).inserted_id
+        try:
+            raw, usage, attempts = await self.client.complete_json(
+                model=s["model"], system=system, user=user, schema_name=task, schema=strict_schema(output_model),
+                max_output_tokens=max_out, timeout_s=s["timeout_seconds"], reasoning_effort=s["reasoning_effort"], max_retries=s["max_retries"])
+        except ProviderCallError as exc:
+            u = exc.usage
+            await record_usage(self.db, provider_id="openai", category="ai", operation=task, units=1, unit_type="requests",
+                               estimated_cost_usd=cost_usd(s, u.input_tokens, u.output_tokens, u.cached_tokens) if u else 0.0,
+                               success=False, status_code=exc.status_code, input_tokens=u.input_tokens if u else 0,
+                               output_tokens=u.output_tokens if u else 0, retries=max(exc.attempts - 1, 0), reserved_usd=reserve, model=s["model"])
+            raise AIUnavailable(str(exc)) from exc
+        finally:
+            await self.db.ai_reservations.update_one({"_id": rid}, {"$set": {"status": "settled", "settled_at": utcnow()}})
+        cost = cost_usd(s, usage.input_tokens, usage.output_tokens, usage.cached_tokens)
+        await record_usage(self.db, provider_id="openai", category="ai", operation=task, units=1, unit_type="requests",
+                           estimated_cost_usd=cost, success=True, input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
+                           retries=attempts - 1, reserved_usd=reserve, model=s["model"])
         try:
             output = output_model.model_validate(raw).model_dump(mode="json")
         except ValidationError as exc:
-            raise AIOutputInvalid(str(exc)) from exc
-
-        analysis = AIAnalysis(cache_key=key, task=task, tier=tier, model=model, prompt_version=prompt_version, output=output,
-                              usage=usage, estimated_cost_usd=cost, created_at=utcnow())
-        await self.db.ai_analyses.update_one({"cache_key": key}, {"$setOnInsert": analysis.to_mongo()}, upsert=True)
-        return analysis
+            raise AIOutputInvalid(f"Structured output failed validation: {exc.error_count()} error(s)") from exc
+        doc = {"cache_key": key, "task": task, "model": s["model"], "output": output, "usage": usage.model_dump(),
+               "estimated_cost_usd": cost, "created_at": utcnow(), **meta}
+        await self.db.ai_analyses.update_one({"cache_key": key}, {"$setOnInsert": doc}, upsert=True)
+        return await self.db.ai_analyses.find_one({"cache_key": key})

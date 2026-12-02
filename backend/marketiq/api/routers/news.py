@@ -31,18 +31,33 @@ def _oid(value: str) -> ObjectId:
         raise HTTPException(status_code=404, detail="Not found")
 
 
+def _value(v):
+    if isinstance(v, dict):
+        return {k: _value(x) for k, x in v.items()}
+    return str(v) if isinstance(v, ObjectId) else as_utc(v).isoformat() if isinstance(v, datetime) else v
+
+
 def _serialize(doc: dict) -> dict:
     out = {}
     for k, v in doc.items():
-        key = "id" if k == "_id" else k
-        out[key] = str(v) if isinstance(v, ObjectId) else as_utc(v).isoformat() if isinstance(v, datetime) else v
+        out["id" if k == "_id" else k] = _value(v)
     if "quality" in doc:
-        out["effective_quality"] = doc.get("quality_override") or doc["quality"]
+        out["effective_quality"] = doc.get("quality_override") or doc.get("quality_ai") or doc["quality"]
+        out["quality_source"] = "override" if doc.get("quality_override") else "ai" if doc.get("quality_ai") else "rules"
     return out
 
 
-def _filters(q, date_from, date_to, publisher, source_type, region, sector, industry, asset_class, category, quality, ticker, saved, unread) -> dict:
+EFFECTIVE = {"$ifNull": ["$quality_override", {"$ifNull": ["$quality_ai", "$quality"]}]}
+AiStatus = Literal["analyzed", "not_analyzed", "pending", "failed", "insufficient_evidence"]
+
+
+def _filters(q, date_from, date_to, publisher, source_type, region, sector, industry, asset_class, category, quality, ticker, saved, unread,
+             ai_status=None, min_materiality=None) -> dict:
     f: dict = {}
+    if ai_status:
+        f["ai_status"] = {"$in": ["not_analyzed", None]} if ai_status == "not_analyzed" else ai_status
+    if min_materiality is not None:
+        f["ai_materiality"] = {"$gte": min_materiality}
     if q:
         f["$text"] = {"$search": q[:200]}
     if date_from or date_to:
@@ -52,7 +67,8 @@ def _filters(q, date_from, date_to, publisher, source_type, region, sector, indu
         if value:
             f[field] = value
     if quality:
-        f["$or"] = [{"quality_override": quality}, {"quality_override": None, "quality": quality}]
+        f["$or"] = [{"quality_override": quality}, {"quality_override": None, "quality_ai": quality},
+                    {"quality_override": None, "quality_ai": None, "quality": quality}]
     if saved:
         f["bookmarked"] = True
     if unread:
@@ -81,12 +97,14 @@ async def list_events(owner: dict = Depends(require_owner), q: Optional[str] = N
                       region: Optional[str] = None, sector: Optional[str] = None, industry: Optional[str] = None,
                       asset_class: Optional[str] = None, category: Optional[str] = None, quality: Optional[Quality] = None,
                       ticker: Optional[str] = None, saved: bool = False, unread: bool = False,
+                      ai_status: Optional[AiStatus] = None, min_materiality: Optional[int] = Query(None, ge=0, le=100),
                       sort: Literal["priority", "latest"] = "priority", skip: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100)):
-    f = _filters(q, date_from, date_to, publisher, source_type, region, sector, industry, asset_class, category, quality, ticker, saved, unread)
-    pipeline = [{"$match": f}, {"$addFields": {"eq": {"$ifNull": ["$quality_override", "$quality"]}}},
+    f = _filters(q, date_from, date_to, publisher, source_type, region, sector, industry, asset_class, category, quality, ticker, saved, unread,
+                 ai_status, min_materiality)
+    pipeline = [{"$match": f}, {"$addFields": {"eq": EFFECTIVE}},
                 {"$group": {"_id": "$event_id", "matched": {"$sum": 1}, "eq": {"$min": {"$indexOfArray": [QUALITY_ORDER, "$eq"]}},
-                            "latest": {"$max": "$published_at"}}},
-                {"$sort": {"eq": 1, "latest": -1} if sort == "priority" else {"latest": -1}},
+                            "mat": {"$max": {"$ifNull": ["$ai_materiality", -1]}}, "latest": {"$max": "$published_at"}}},
+                {"$sort": {"eq": 1, "mat": -1, "latest": -1} if sort == "priority" else {"latest": -1}},
                 {"$facet": {"page": [{"$skip": skip}, {"$limit": limit}], "total": [{"$count": "n"}]}}]
     res = (await db.news_articles.aggregate(pipeline).to_list(1))[0]
     ids = [r["_id"] for r in res["page"]]
@@ -102,7 +120,10 @@ async def get_event(event_id: str, owner: dict = Depends(require_owner)):
     if not event:
         raise HTTPException(status_code=404, detail="Not found")
     articles = await db.news_articles.find({"event_id": event["_id"]}).sort("published_at", 1).to_list(200)
-    return {"event": _serialize(event), "articles": [_serialize(a) for a in articles]}
+    ai = event.get("ai") or {}
+    analysis = await db.ai_analyses.find_one({"_id": ai["analysis_id"]}, {"verified_output": 1, "usage": 1, "estimated_cost_usd": 1}) if ai.get("analysis_id") else None
+    return {"event": _serialize(event), "articles": [_serialize(a) for a in articles],
+            "analysis": {"output": analysis.get("verified_output"), "usage": analysis.get("usage"), "estimated_cost_usd": analysis.get("estimated_cost_usd")} if analysis else None}
 
 
 class ArticleUpdate(BaseModel):
@@ -129,7 +150,7 @@ async def update_article(article_id: str, body: ArticleUpdate, owner: dict = Dep
 @router.get("/news/stats")
 async def news_stats(owner: dict = Depends(require_owner)):
     by_quality = {r["_id"]: r["n"] for r in await db.news_articles.aggregate([
-        {"$group": {"_id": {"$ifNull": ["$quality_override", "$quality"]}, "n": {"$sum": 1}}}]).to_list(10)}
+        {"$group": {"_id": EFFECTIVE, "n": {"$sum": 1}}}]).to_list(10)}
     facets = {}
     for field in ("publisher", "source_type", "region", "category", "asset_classes", "tickers", "sectors", "industries"):
         facets[field] = sorted(v for v in await db.news_articles.distinct(field) if v)
