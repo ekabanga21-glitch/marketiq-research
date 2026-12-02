@@ -65,7 +65,9 @@ async def store_item(db, item: RawItem, counters: dict) -> None:
         counters["skipped_existing"] += 1
         return
 
-    duplicate_of = await db.news_articles.find_one({"content_hash": chash}, {"_id": 1, "event_id": 1})
+    duplicate_of = await db.news_articles.find_one(
+        {"content_hash": chash, "published_at": {"$gte": item.published_at - GROUP_WINDOW, "$lte": item.published_at + GROUP_WINDOW}},
+        {"_id": 1, "event_id": 1})
     event, _ = (await db.news_events.find_one({"_id": duplicate_of["event_id"]}), 1.0) if duplicate_of else await _find_event(db, item)
     if duplicate_of:
         relation = "duplicate"

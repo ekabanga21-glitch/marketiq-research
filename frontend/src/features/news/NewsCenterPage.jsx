@@ -42,13 +42,15 @@ export default function NewsCenterPage() {
   const [filters, setFilters] = useState(EMPTY);
   const [openEvent, setOpenEvent] = useState(null);
   const [collecting, setCollecting] = useState(false);
+  const [page, setPage] = useState(0);
+  const PAGE = 30;
 
   const stats = useQuery({ queryKey: ["news", "stats"], queryFn: async () => (await api.get("/news/stats")).data });
   const params = Object.fromEntries(Object.entries({
     ...presetRange(filters.preset, filters), q: filters.q, publisher: filters.publisher, source_type: filters.source_type, region: filters.region,
     sector: filters.sector, industry: filters.industry, asset_class: filters.asset_class, category: filters.category, ticker: filters.ticker,
     unread: filters.unread || undefined, quality: QUALITY[tab] ? tab : undefined, saved: tab === "saved" || undefined,
-    sort: tab === "priority" ? "priority" : "latest",
+    sort: tab === "priority" ? "priority" : "latest", limit: PAGE, skip: page * PAGE,
   }).filter(([, v]) => v));
   const articleMode = tab === "latest" || tab === "saved";
   const list = useQuery({
@@ -59,7 +61,7 @@ export default function NewsCenterPage() {
   const collect = async () => {
     setCollecting(true);
     try {
-      const { data } = await api.post("/news/collect");
+      const { data } = await api.post("/news/collect", null, { timeout: 180000 });
       toast[data.status === "success" ? "success" : "warning"](`Collection ${data.status}: ${data.counts?.inserted ?? 0} new, ${data.counts?.skipped_existing ?? 0} already stored`);
       qc.invalidateQueries({ queryKey: ["news"] }); qc.invalidateQueries({ queryKey: ["system-status"] }); qc.invalidateQueries({ queryKey: ["usage"] });
     } catch (err) { toast.error(errorMessage(err)); } finally { setCollecting(false); }
@@ -106,13 +108,13 @@ export default function NewsCenterPage() {
 
       <div className="flex flex-wrap gap-1" role="tablist">
         {TABS.map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`news-tab-${k}`}
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setPage(0); }} data-testid={`news-tab-${k}`}
             className={`h-7 rounded-[3px] px-2.5 text-xs transition-colors ${tab === k ? "bg-mq-accent text-white" : "text-mq-muted hover:bg-mq-hover hover:text-mq-text"}`}>
             {l}{s?.by_quality?.[k] !== undefined ? ` (${s.by_quality[k]})` : ""}
           </button>
         ))}
       </div>
-      <NewsFilters facets={s?.facets} filters={filters} setFilters={setFilters} />
+      <NewsFilters facets={s?.facets} filters={filters} setFilters={(fn) => { setFilters(fn); setPage(0); }} />
 
       <div className="mq-panel" data-testid="news-list">
         {list.isLoading && <Skeleton className="h-64" />}
@@ -122,6 +124,13 @@ export default function NewsCenterPage() {
         {articleMode
           ? <div className="px-3">{list.data?.items?.map((a) => <ArticleCard key={a.id} a={a} />)}</div>
           : list.data?.items?.map((e) => <EventRow key={e.id} e={e} onOpen={setOpenEvent} timeZone={timeZone} locale={locale} />)}
+        {list.data && list.data.total > PAGE && (
+          <div className="flex items-center justify-between border-t border-mq-line px-3 py-2 text-xs" data-testid="news-pagination">
+            <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={page === 0} onClick={() => setPage((p) => p - 1)} data-testid="news-page-prev">Previous</Button>
+            <span className="mq-num text-mq-muted" data-testid="news-page-indicator">Page {page + 1} of {Math.ceil(list.data.total / PAGE)}</span>
+            <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={(page + 1) * PAGE >= list.data.total} onClick={() => setPage((p) => p + 1)} data-testid="news-page-next">Next</Button>
+          </div>
+        )}
       </div>
       <EventSheet eventId={openEvent} onClose={() => setOpenEvent(null)} />
     </div>

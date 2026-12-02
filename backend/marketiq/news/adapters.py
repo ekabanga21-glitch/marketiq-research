@@ -78,7 +78,8 @@ def parse_feed(xml_text: str, feed: Feed) -> list[RawItem]:
         published = _date(_text(n, "pubDate", "{http://purl.org/dc/elements/1.1/}date", f"{atom}updated", f"{atom}published"))
         if not (link and title and published):
             continue
-        items.append(RawItem("official_rss", _text(n, "guid", f"{atom}id"), link, title, _text(n, "description", f"{atom}summary") or "",
+        guid = _text(n, "guid", f"{atom}id")
+        items.append(RawItem("official_rss", f"{feed.id}:{guid}" if guid else None, link, title, _text(n, "description", f"{atom}summary") or "",
                              feed.publisher, _text(n, "author", "{http://purl.org/dc/elements/1.1/}creator"), published, "en",
                              feed.region, feed.source_type, list(feed.asset_classes), [], feed.id))
     return items

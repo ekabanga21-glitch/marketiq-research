@@ -318,7 +318,7 @@ RSS = """<rss><channel><item><title>Federal Reserve issues FOMC statement</title
 def test_rss_parse_and_cache_304(tdb):
     feed = Feed("t", "Federal Reserve Board", "https://example.test/feed", "central_bank", "United States", ("Fixed income",))
     items = parse_feed(RSS, feed)
-    assert len(items) == 1 and items[0].headline.startswith("Federal Reserve")
+    assert len(items) == 1 and items[0].headline.startswith("Federal Reserve") and items[0].provider_article_id == "t:g1"
 
     def handler(request):
         if request.headers.get("if-none-match") == "abc":
