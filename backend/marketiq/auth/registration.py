@@ -29,15 +29,29 @@ def close_registration() -> dict:
         r = requests.patch(f"{BAPI}/instance/restrictions", headers=_headers(),
                            json={"allowlist": True}, timeout=10)
         r.raise_for_status()
-        owners = [requests.get(f"{BAPI}/users", headers=_headers(), params={"email_address": e}, timeout=10).json() for e in _email_set("OWNER_EMAIL")]
+        owners = []
+        for email in _email_set("OWNER_EMAIL"):
+            lookup = requests.get(f"{BAPI}/users", headers=_headers(), params={"email_address": email}, timeout=10)
+            lookup.raise_for_status()
+            owners.append(lookup.json())
         state["owner_exists"] = any(owners)
         state.update(registration="closed" if state["owner_exists"] else "owner_setup",
                      detail="Sign-up disabled; owner account exists" if state["owner_exists"]
                      else f"Owner account not created yet: sign-up limited to {len(wanted)} allowlisted identifier(s)")
     except requests.RequestException as exc:
-        state.update(registration="error", detail="Could not apply identity-provider restriction")
+        state.update(registration="error", detail="Could not apply identity-provider restriction; retrying", owner_exists=None)
         log.error("close_registration failed: %s", exc)
     return state
+
+
+async def keep_registration_closed() -> None:
+    """Startup task: retry with backoff until the restriction is applied and owner existence is known."""
+    import asyncio
+    from starlette.concurrency import run_in_threadpool
+    delay = 5
+    while (await run_in_threadpool(close_registration))["registration"] == "error":
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, 300)
 
 
 def mark_owner_exists() -> None:

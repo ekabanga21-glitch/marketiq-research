@@ -60,6 +60,9 @@ Price history research: docs/PRICE_HISTORY_RESEARCH.md (EODHD ~$20/mo recommende
 ## Phase 1 enhancements — 2026-12-02
 Market-hours strip (NYSE/LSE/TSE, exchange_calendars), registration closed (UI removed, Clerk allowlist, relay 403, owner-setup page only when owner absent in env), owner recovery script, completion report docs/PHASE1_COMPLETION_REPORT.md. EODHD deferred; comparative assessment in docs/PRICE_HISTORY_RESEARCH.md. ChatGPT integration request pending (user did not answer model/scope question).
 
+## Final Phase 1 enhancements — 2026-12-02
+6 exchanges in market strip (XNYS, XLON, XETR, XTKS, XHKG, XSHG); AI engine contract inactive (marketiq/ai, GET /api/ai/status); owner-scoped budgets, $30 cap; scheduled modules Market Themes (P3) and Supply Chains (P6); expanded roadmap docs/ROADMAP.md; registration retry; settings save fixes. 31/31 pytest pass. Report: docs/PHASE1_COMPLETION_REPORT.md. Phase 2 NOT started — awaiting owner approval.
+
 ## Backlog
 P0: Phase 1 (awaiting authorization)
 P1: Phases 2–4

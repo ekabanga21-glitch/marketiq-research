@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Save } from "lucide-react";
@@ -75,6 +75,10 @@ export default function SettingsPage() {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [touched, setTouched] = useState(() => new Set());
+  const formRef = useRef(form);
+  const touchedRef = useRef(touched);
+  formRef.current = form;
+  touchedRef.current = touched;
   const providers = useQuery({ queryKey: ["providers"], queryFn: async () => (await api.get("/providers")).data });
 
   useEffect(() => {
@@ -96,7 +100,15 @@ export default function SettingsPage() {
 
   const save = async () => {
     setSaving(true);
-    try { const saved = await savePreferences(changed); setForm(saved); setTouched(new Set()); if (changed.theme) setTheme(saved.theme); } catch {} finally { setSaving(false); }
+    const sent = changed;
+    try {
+      const saved = await savePreferences(sent);
+      // Keep anything edited while the save was in flight.
+      const latest = formRef.current;
+      const keep = [...touchedRef.current].filter((k) => !(k in sent) || latest[k] !== sent[k]);
+      setForm({ ...saved, ...Object.fromEntries(keep.map((k) => [k, latest[k]])) });
+      setTouched(new Set(keep));
+    } catch {} finally { setSaving(false); }
   };
 
   return (
@@ -126,8 +138,8 @@ export default function SettingsPage() {
       </Section>
 
       <Section id="appearance" title="Appearance">
-        <Field label="Theme" hint="Also available from the top bar.">
-          <Select value={form.theme} onValueChange={(v) => set("theme", v)}>
+        <Field label="Theme" hint="Applies immediately; also available from the top bar.">
+          <Select value={prefs.theme} onValueChange={(v) => { setTheme(v); savePreferences({ theme: v }, { silent: true }); }}>
             <SelectTrigger className="h-9 bg-mq-input text-xs" data-testid="settings-theme-select"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="dark">Dark</SelectItem><SelectItem value="light">Light</SelectItem></SelectContent>
           </Select>
@@ -168,8 +180,8 @@ export default function SettingsPage() {
 
       <Section id="demo" title="Demonstration mode" description="When on, a persistent banner is shown. Demonstration data is always labelled DEMO and isolated from real data.">
         <div className="flex items-center gap-3">
-          <Switch id="demo_mode" checked={form.demo_mode} onCheckedChange={(v) => set("demo_mode", v)} data-testid="settings-demo-mode-switch" />
-          <Label htmlFor="demo_mode" className="text-sm">{form.demo_mode ? "On" : "Off"}</Label>
+          <Switch id="demo_mode" checked={prefs.demo_mode} onCheckedChange={(v) => savePreferences({ demo_mode: v })} data-testid="settings-demo-mode-switch" />
+          <Label htmlFor="demo_mode" className="text-sm">{prefs.demo_mode ? "On" : "Off"} (applies immediately)</Label>
         </div>
       </Section>
 
