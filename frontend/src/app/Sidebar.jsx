@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { NAV_SECTIONS } from "@/app/navigation";
+import { CURRENT_PHASE, NAV_SECTIONS } from "@/app/navigation";
 
 function NavItem({ item, collapsed, onNavigate }) {
   const Icon = item.icon;
@@ -18,7 +18,7 @@ function NavItem({ item, collapsed, onNavigate }) {
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className={`flex-1 truncate ${collapsed ? "md:hidden" : ""}`}>{item.label}</span>
-      {item.phase > 1 && (
+      {item.phase > CURRENT_PHASE && (
         <span className={`font-mono text-[9px] text-mq-muted/70 ${collapsed ? "md:hidden" : ""}`} aria-label={`Scheduled for phase ${item.phase}`}>P{item.phase}</span>
       )}
     </NavLink>
@@ -27,7 +27,7 @@ function NavItem({ item, collapsed, onNavigate }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right" className="text-xs">{item.label}{item.phase > 1 ? ` · Phase ${item.phase}` : ""}</TooltipContent>
+      <TooltipContent side="right" className="text-xs">{item.label}{item.phase > CURRENT_PHASE ? ` · Phase ${item.phase}` : ""}</TooltipContent>
     </Tooltip>
   );
 }
@@ -46,7 +46,7 @@ export function Sidebar({ collapsed, mobileOpen, onNavigate }) {
         <div className={`flex h-12 items-center gap-2 border-b border-mq-line px-4 ${collapsed ? "md:justify-center md:px-0" : ""}`}>
           <div className="flex h-6 w-6 items-center justify-center rounded-[3px] bg-mq-accent font-mono text-[10px] font-semibold text-white">IQ</div>
           <span className={`text-sm font-semibold tracking-tight ${collapsed ? "md:hidden" : ""}`}>MarketIQ</span>
-          <span className={`ml-auto font-mono text-[9px] text-mq-muted ${collapsed ? "md:hidden" : ""}`}>v0.1 · P1</span>
+          <span className={`ml-auto font-mono text-[9px] text-mq-muted ${collapsed ? "md:hidden" : ""}`}>v0.2 · P2</span>
         </div>
         <nav className="flex-1 overflow-y-auto px-2 py-3">
           {NAV_SECTIONS.map((section) => (

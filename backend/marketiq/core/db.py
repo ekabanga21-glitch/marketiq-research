@@ -2,7 +2,7 @@
 import logging
 
 from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, TEXT, IndexModel
 
 from marketiq.core.config import DB_NAME, MONGO_URL
 
@@ -21,6 +21,18 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "notifications": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created")],
     "app_logs": [IndexModel([("created_at", DESCENDING)], name="created_desc")],
+    "news_articles": [
+        IndexModel([("normalized_url", ASCENDING)], name="normalized_url", unique=True),
+        IndexModel([("provider_id", ASCENDING), ("provider_article_id", ASCENDING)], name="provider_article", unique=True,
+                   partialFilterExpression={"provider_article_id": {"$type": "string"}}),
+        IndexModel([("content_hash", ASCENDING)], name="content_hash"),
+        IndexModel([("published_at", DESCENDING)], name="published_desc"),
+        IndexModel([("event_id", ASCENDING)], name="event_id"),
+        IndexModel([("headline", TEXT), ("description", TEXT), ("publisher", TEXT)], name="article_text"),
+    ],
+    "news_events": [IndexModel([("last_published_at", DESCENDING)], name="last_published_desc"), IndexModel([("quality", ASCENDING)], name="quality")],
+    "ingestion_runs": [IndexModel([("started_at", DESCENDING)], name="started_desc")],
+    "cron_runs": [IndexModel([("run_id", ASCENDING)], name="run_id", unique=True)],
     "ai_analyses": [
         IndexModel([("cache_key", ASCENDING)], name="cache_key", unique=True),
         IndexModel([("task", ASCENDING), ("created_at", DESCENDING)], name="task_created"),

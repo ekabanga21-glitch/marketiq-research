@@ -5,8 +5,8 @@ Budget: total operating cost $15–30/month (excluding Emergent development cost
 
 | Phase | Original scope (master specification) | Approved additions (2026-12-02) | Status |
 |---|---|---|---|
-| 1 | Application foundation | Market-hours strip (6 exchanges), registration closure, AI engine contract (inactive) | Implemented — awaiting owner approval |
-| 2 | Financial news ingestion, caching, search, event grouping | News quality assessment; market-noise filtering; source credibility; information novelty; financial materiality; duplicate detection; event grouping; confirmed reporting vs speculation vs commentary | Not started |
+| 1 | Application foundation | Market-hours strip (6 exchanges), registration closure, AI engine contract (inactive) | Complete (approved 2026-12-02) |
+| 2 | Financial news ingestion, caching, search, event grouping | News quality assessment; market-noise filtering; source credibility; information novelty; financial materiality; duplicate detection; event grouping; confirmed reporting vs speculation vs commentary | Implemented — awaiting owner review |
 | 3 | AI news intelligence & analysis | **Market Themes & Narratives module**: daily/weekly/monthly/annual themes; global/regional/sector/industry filters; emerging, accelerating, established, fading and structural narratives; supporting evidence and counterarguments; direct and indirect financial implications. AI model selection, pricing and key configuration | Not started |
 | 4 | Market & macroeconomic data | Economic consensus estimates; economic forecasts; forecast revisions; economic surprises; historical price provider evaluation (EODHD candidate, deferred); compact market dashboard refinement | Not started |
 | 5 | Asset Explorer, watchlists, model portfolios | Corporate consensus estimates; revenue and EPS forecasts; earnings revisions; management guidance; estimate dispersion; forward valuation metrics | Not started |

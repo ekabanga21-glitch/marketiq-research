@@ -40,6 +40,16 @@ PROVIDERS: list[ProviderDefinition] = [
         approval_note="Approved by owner for initial phases", docs_url="https://finnhub.io/docs/api",
     ),
     ProviderDefinition(
+        id="official_rss", name="Official releases (RSS)", category="Central banks · Statistics · Regulators",
+        coverage="Press releases from the Federal Reserve Board, European Central Bank, Bank of England, U.S. BLS and U.S. SEC (headline, publisher summary, link)",
+        regions="United States, Euro area, United Kingdom", freshness="As published by each institution; polled at the collection interval",
+        rate_limit="Public feeds; HTTP caching (ETag/Last-Modified) and one request per feed per run", default_daily_request_limit=500,
+        licensing="Public-sector publications; links and short excerpts with attribution to the publishing institution",
+        deployment_notes="No key. SEC requires a declared User-Agent with contact email", cost="$0",
+        key_env=None, key_label="No key required", planned_phase=2, approved=True,
+        approval_note="Free official sources (Phase 2)", docs_url="https://www.federalreserve.gov/feeds/feeds.htm",
+    ),
+    ProviderDefinition(
         id="alpha_vantage", name="Alpha Vantage", category="FX · EOD prices",
         coverage="FX rates, end-of-day equity/ETF prices, some fundamentals and economic indicators",
         regions="Global tickers with uneven depth", freshness="End-of-day on free tier; real-time/15-min delayed US data is premium",

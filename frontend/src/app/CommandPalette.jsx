@@ -6,7 +6,7 @@ import { Database, LayoutGrid, LogOut, Moon, FlaskConical, Settings as SettingsI
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator,
 } from "@/components/ui/command";
-import { NAV_SECTIONS } from "@/app/navigation";
+import { CURRENT_PHASE, NAV_SECTIONS } from "@/app/navigation";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { useTheme } from "@/context/ThemeContext";
 
@@ -48,7 +48,7 @@ export function CommandPalette({ open, onOpenChange }) {
               <CommandItem key={item.key} value={`${section.label} ${item.label}`} onSelect={() => go(item.path)} data-testid={`command-nav-${item.key}`}>
                 <item.icon className="mr-2 h-4 w-4" />
                 <span>{item.label}</span>
-                {item.phase > 1 && <span className="ml-auto font-mono text-[10px] text-mq-muted">Phase {item.phase}</span>}
+                {item.phase > CURRENT_PHASE && <span className="ml-auto font-mono text-[10px] text-mq-muted">Phase {item.phase}</span>}
               </CommandItem>
             ))}
           </CommandGroup>

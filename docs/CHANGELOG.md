@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — Phase 2: Financial news engine (2026-12-02)
+- Providers: Official releases RSS (Fed, ECB, BoE, BLS, SEC; no key, enabled) and Finnhub general news adapter (needs `FINNHUB_API_KEY`). NewsAPI not integrated (free plan forbids deployed use).
+- Collection: manual "Collect now" and scheduled (`.emergent/crons.yml`, every 15 min, honours the configured interval); ETag/Last-Modified caching, Finnhub `minId` incremental, overlap lock, retry/backoff, per-feed error capture, run records, usage tracking.
+- Storage: `news_articles`, `news_events`, `ingestion_runs`, `ingestion_state`, `job_locks`, `cron_runs`; plain-text headline + publisher description only; UTC timestamps.
+- Dedup & grouping: normalized URL, provider ID, content hash, headline similarity (≥0.5), 48 h window, cross-publisher only (same publisher only for explicit updates), differing numbers/dates block grouping; relations original / independent report / update / exact duplicate.
+- Rule-based quality (Material, Emerging, Contextual, Potential noise, Unclassified) with reasons; content type (official, reported, opinion, unconfirmed); manual override (audited).
+- News Center: prioritized events, latest, per-quality tabs, saved, search, date presets/custom range, facet filters, read/bookmark, event source sheet, stats, collection warnings.
+- Overview "Top Market-Moving Stories" activated (rule-based prioritization label). Last-data-update shows last successful news collection.
+- Event documents carry Phase 3 AI placeholders (`ai.status = not_analyzed`).
+
 ## 0.1.2 — Final Phase 1 enhancements (2026-12-02)
 - Market-hours strip expanded to Frankfurt (Xetra), Hong Kong (HKEX) and Shanghai (SSE); compact codes on narrower screens; "schedule unavailable" state when an exchange calendar is not yet published.
 - AI engine contract (inactive): model tiers, structured outputs, caching, token/cost tracking, limits; `GET /api/ai/status`; status panel in Settings.

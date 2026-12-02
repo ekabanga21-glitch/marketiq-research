@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, EyeOff, ChevronLeft, ChevronRight } from "lucide-react";
 import { DataBadge, ProxyBadge } from "@/components/data/DataBadge";
 import { SystemStatusBody } from "@/features/overview/SystemStatusBody";
+import { TopStoriesBody } from "@/features/overview/TopStoriesBody";
 
 function MetaRow({ label, value }) {
   return (
@@ -64,7 +65,7 @@ export function WidgetCard({ id, def, index, total, onHide, onMove }) {
           </button>
         </div>
       </header>
-      {def.live ? <SystemStatusBody /> : <EmptyBody id={id} def={def} />}
+      {def.body === "top_stories" ? <TopStoriesBody /> : def.live ? <SystemStatusBody /> : <EmptyBody id={id} def={def} />}
     </section>
   );
 }

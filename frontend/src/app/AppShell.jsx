@@ -12,8 +12,9 @@ import ScheduledPage from "@/features/scheduled/ScheduledPage";
 import DataSourcesPage from "@/features/data-sources/DataSourcesPage";
 import ApiUsagePage from "@/features/usage/ApiUsagePage";
 import SettingsPage from "@/features/settings/SettingsPage";
+import NewsCenterPage from "@/features/news/NewsCenterPage";
 
-const BUILT = { "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+const BUILT = { "/news": NewsCenterPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();

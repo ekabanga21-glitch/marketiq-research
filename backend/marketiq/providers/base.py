@@ -52,12 +52,18 @@ class ProviderAdapter:
         return {}
 
     async def get_json(self, path: str, params: dict[str, Any] | None = None, operation: str = "request") -> Any:
+        response = await self.request(path, params, operation)
+        response.raise_for_status()
+        return response.json()
+
+    async def request(self, path: str, params: dict[str, Any] | None = None, operation: str = "request",
+                      headers: dict[str, str] | None = None) -> httpx.Response:
         allowed, reason = await check_allowance(self.db, self.provider_id)
         if not allowed:
             raise ProviderSuspended(reason)
         async with httpx.AsyncClient(base_url=self.base_url, timeout=20, transport=self.transport, headers=self.default_headers()) as http:
             for attempt in range(self.max_retries + 1):
-                response = await http.get(path, params=params)
+                response = await http.get(path, params=params, headers=headers)
                 retryable = response.status_code == 429 or response.status_code >= 500
                 if not retryable or attempt == self.max_retries:
                     break
@@ -65,6 +71,5 @@ class ProviderAdapter:
                 await asyncio.sleep(delay)
         await record_usage(self.db, provider_id=self.provider_id, category="data", operation=operation,
                            units=attempt + 1, unit_type="requests", estimated_cost_usd=0.0,
-                           success=response.is_success, status_code=response.status_code)
-        response.raise_for_status()
-        return response.json()
+                           success=response.is_success or response.status_code == 304, status_code=response.status_code)
+        return response

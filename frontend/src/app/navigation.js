@@ -3,6 +3,8 @@ import {
   Search, ListChecks, Sparkles, Network, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
 } from "lucide-react";
 
+export const CURRENT_PHASE = 2;
+
 export const NAV_SECTIONS = [
   {
     label: "Intelligence",

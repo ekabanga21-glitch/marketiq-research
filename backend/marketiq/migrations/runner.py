@@ -17,7 +17,7 @@ async def m0001_provider_configs(database):
         )
 
 
-MIGRATIONS = [("0001_provider_configs", m0001_provider_configs)]
+MIGRATIONS = [("0001_provider_configs", m0001_provider_configs), ("0002_news_provider_configs", m0001_provider_configs)]
 
 
 async def run_migrations(database) -> list[str]:

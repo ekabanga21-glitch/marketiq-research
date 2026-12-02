@@ -80,7 +80,7 @@ def test_migrations_idempotent(tdb):
         second = await run_migrations(tdb)
         return first, second, await tdb.provider_configs.count_documents({})
     first, second, count = run(go())
-    assert first == ["0001_provider_configs"] and second == [] and count >= 9
+    assert first == ["0001_provider_configs", "0002_news_provider_configs"] and second == [] and count >= 10
 
 
 class FakeFinnhub(ProviderAdapter):
@@ -256,3 +256,98 @@ def test_new_exchanges():
 def test_budget_cap():
     with pytest.raises(ValidationError):
         PreferencesUpdate(monthly_budget_usd=31)
+
+
+# --- Phase 2 news engine (fixtures only in the isolated test database) ---
+from datetime import timedelta as _td
+from marketiq.news.adapters import Feed, RawItem, RssAdapter, parse_feed
+from marketiq.news.classify import classify
+from marketiq.news.ingest import _acquire_lock, store_item
+from marketiq.news.normalize import normalize_url
+
+NOW = datetime.now(timezone.utc)
+
+
+def _item(url, headline, publisher="Reuters", desc="", ptype="news_publisher", pid=None, mins=0):
+    return RawItem("finnhub", pid, url, headline, desc, publisher, None, NOW - _td(minutes=mins), "en", "Unknown", ptype, [], [], "fixture")
+
+
+def _counters():
+    return {"fetched": 0, "inserted": 0, "skipped_existing": 0, "duplicates": 0, "events_created": 0}
+
+
+def test_normalize_url_strips_tracking():
+    assert normalize_url("http://www.Example.com/a/?utm_source=x&id=2#frag") == normalize_url("https://example.com/a?id=2")
+
+
+def test_dedup_and_grouping(tdb):
+    async def go():
+        await ensure_indexes(tdb)
+        c = _counters()
+        await store_item(tdb, _item("https://a.com/1?utm_source=t", "Acme Corp beats quarterly earnings estimates, raises guidance", pid="1"), c)
+        await store_item(tdb, _item("https://a.com/1", "Acme Corp beats quarterly earnings estimates, raises guidance", pid="1"), c)  # same URL
+        await store_item(tdb, _item("https://b.com/x", "Acme Corp beats quarterly earnings estimates, raises guidance", publisher="Syndicate", pid="2"), c)  # same content
+        await store_item(tdb, _item("https://c.com/y", "Acme beats quarterly earnings estimates and raises guidance", publisher="Bloomberg", pid="3"), c)  # independent
+        await store_item(tdb, _item("https://d.com/z", "Acme Corp names new chief financial officer", publisher="CNBC", pid="4"), c)  # same company, other event
+        return c, await tdb.news_articles.find({}, {"relation": 1, "event_id": 1, "url": 1}).to_list(10)
+    c, arts = run(go())
+    assert c["inserted"] == 4 and c["skipped_existing"] == 1 and c["duplicates"] == 1
+    rel = {a["url"]: a for a in arts}
+    assert rel["https://b.com/x"]["relation"] == "duplicate"
+    assert rel["https://c.com/y"]["relation"] in ("independent_report", "update")
+    assert rel["https://c.com/y"]["event_id"] == rel["https://a.com/1?utm_source=t"]["event_id"]
+    assert rel["https://d.com/z"]["event_id"] != rel["https://a.com/1?utm_source=t"]["event_id"]
+
+
+def test_classification_reasons():
+    r = classify(headline="FOMC statement: Federal Reserve maintains policy rate", description="", source_type="central_bank",
+                 published_at=NOW, collected_at=NOW, relation="original", corroborating_sources=0)
+    assert r["quality"] == "material" and r["content_type"] == "official_announcement" and r["quality_reasons"]
+    o = classify(headline="Opinion: why stocks could fall", description="", source_type="news_publisher",
+                 published_at=NOW, collected_at=NOW, relation="original", corroborating_sources=0)
+    assert o["content_type"] == "opinion_commentary" and o["quality"] in ("noise", "contextual")
+    u = classify(headline="Acme reportedly in talks to acquire Beta", description="", source_type="news_publisher",
+                 published_at=NOW, collected_at=NOW, relation="original", corroborating_sources=0)
+    assert u["content_type"] == "unconfirmed_report" and u["quality"] == "emerging"
+
+
+RSS = """<rss><channel><item><title>Federal Reserve issues FOMC statement</title><link>https://www.federalreserve.gov/x.htm</link>
+<guid>g1</guid><description>&lt;p&gt;Statement&lt;/p&gt;</description><pubDate>Wed, 02 Dec 2026 19:00:00 GMT</pubDate></item></channel></rss>"""
+
+
+def test_rss_parse_and_cache_304(tdb):
+    feed = Feed("t", "Federal Reserve Board", "https://example.test/feed", "central_bank", "United States", ("Fixed income",))
+    items = parse_feed(RSS, feed)
+    assert len(items) == 1 and items[0].headline.startswith("Federal Reserve")
+
+    def handler(request):
+        if request.headers.get("if-none-match") == "abc":
+            return httpx.Response(304)
+        return httpx.Response(200, text=RSS, headers={"ETag": "abc"})
+
+    async def go():
+        await run_migrations(tdb)
+        await tdb.provider_configs.update_one({"provider_id": "official_rss"}, {"$set": {"enabled": True}})
+        a = RssAdapter(tdb, transport=httpx.MockTransport(handler))
+        first = await a.fetch(feed, {})
+        second = await a.fetch(feed, first[1])
+        return first, second
+    first, second = run(go())
+    assert len(first[0]) == 1 and first[1] == {"If-None-Match": "abc"} and second[2] == 304 and second[0] == []
+
+
+def test_collection_lock_prevents_overlap(tdb):
+    async def go():
+        return await _acquire_lock(tdb), await _acquire_lock(tdb)
+    assert run(go()) == (True, False)
+
+
+def test_news_endpoints_require_auth():
+    for path in ("/news/articles", "/news/events", "/news/stats"):
+        assert httpx.get(API + path).status_code == 401
+    assert httpx.post(API + "/news/collect").status_code == 401
+
+
+def test_cron_webhook_auth():
+    assert httpx.post(API + "/jobs/collect-news", json={}).status_code == 401
+    assert httpx.post(API + "/jobs/collect-news", json={}, headers={"Authorization": "Bearer wrong"}).status_code == 401

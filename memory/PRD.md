@@ -67,3 +67,6 @@ Market-hours strip (NYSE/LSE/TSE, exchange_calendars), registration closed (UI r
 P0: Phase 1 (awaiting authorization)
 P1: Phases 2–4
 P2: Phases 5–8, email/push alerts, Python research integration
+
+## Phase 2 — 2026-12-02
+News engine implemented (official RSS live, Finnhub adapter awaiting key), News Center, Top Stories widget, cron collection. Phase 8 backlog: Phone Market Details, Exchange Holiday View.

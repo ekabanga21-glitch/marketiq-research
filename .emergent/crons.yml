@@ -1,0 +1,8 @@
+crons:
+  - name: news-collection
+    description: "Collects news from enabled providers when the configured interval has elapsed"
+    cron: "*/15 * * * *"
+    endpoint: "{{BASE_URL}}/api/jobs/collect-news"
+    method: POST
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    enabled: true

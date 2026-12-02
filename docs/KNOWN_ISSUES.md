@@ -7,7 +7,10 @@
 | 3 | MongoDB instead of PostgreSQL | Platform constraint | Unique indexes + migrations emulate relational guarantees |
 | 4 | Rate limiter is in-memory, per backend process | Resets on restart | Adequate for single user |
 | 5 | Usage/budget periods use UTC day and UTC calendar month | Labelled in UI | — |
-| 6 | No external data collected | All market widgets show MISSING | By design until Phases 2/4 |
+| 6 | Market data not collected | Market widgets show MISSING | Phase 4 |
+| 17 | Official RSS feeds carry many items older than 7 days | Classified with reduced freshness (mostly Contextual) | By design |
+| 18 | Sector/industry/ticker tags only from provider metadata | Empty for official feeds; filters show "no values" | Phase 3 entity identification |
+| 19 | Keyword rules can misclassify | Reasons shown; manual override available | Phase 3 semantic assessment |
 | 7 | Production database backup options not yet confirmed | Risk of data loss before Phase 8 | Confirm at first deployment |
 | 8 | `PREVIEW_TEST_EMAILS` QA identity exists in the preview environment only | Ignored in production | Remove from preview before go-live if desired |
 | 9 | Global historical prices require a paid source | Phase 4–5 blocker | Deferred by owner; see `PRICE_HISTORY_RESEARCH.md` |

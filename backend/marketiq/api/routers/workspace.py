@@ -12,7 +12,9 @@ from marketiq.auth.registration import state as registration_state
 from marketiq.markets.hours import all_markets
 from marketiq.core.config import APP_VERSION, CURRENT_PHASE, environment
 from marketiq.core.db import db
-from marketiq.core.models import utcnow
+from marketiq.core.models import as_utc, utcnow
+from marketiq.usage.service import owner_preferences
+from datetime import timedelta
 from marketiq.preferences import DEFAULT_PREFERENCES, PreferencesUpdate
 
 router = APIRouter()
@@ -137,10 +139,16 @@ async def mark_all_read(owner: dict = Depends(require_owner)):
 async def system_status(owner: dict = Depends(require_owner)):
     migrations = [m["migration_id"] for m in await db.schema_migrations.find({}, {"_id": 0}).to_list(100)]
     enabled = await db.provider_configs.count_documents({"enabled": True})
+    last_run = await db.ingestion_runs.find_one({"status": {"$in": ["success", "partial"]}}, sort=[("finished_at", -1)])
+    last = as_utc(last_run["finished_at"]) if last_run else None
+    prefs = await owner_preferences(db)
+    interval = prefs.get("news_collection_interval_minutes", DEFAULT_PREFERENCES["news_collection_interval_minutes"])
+    stale = bool(last and utcnow() - last > timedelta(minutes=2 * interval + 15))
     return {
         "version": APP_VERSION, "phase": CURRENT_PHASE, "environment": environment(),
-        "last_data_update": None, "data_status": "missing",
-        "data_status_note": "No market or news data is collected in Phase 1.",
+        "last_data_update": last.isoformat() if last else None, "data_status": ("stale" if stale else "delayed") if last else "missing",
+        "data_status_note": (f"Last successful news collection (every {interval} min). Market data arrives in Phase 4." if last
+                             else "No news collected yet. Market data arrives in Phase 4."),
         "providers_enabled": enabled, "migrations_applied": migrations, "server_time": utcnow().isoformat(),
         "registration": registration_state["registration"], "registration_detail": registration_state["detail"],
     }
