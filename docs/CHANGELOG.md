@@ -1,8 +1,9 @@
 # Changelog
 
-## Phase 5.1 corrective release — in progress, not yet accepted (2026-12-02)
+## 0.5.1 — Phase 5.1 corrective release, accepted (2026-12-02)
 - Security: preview QA identity no longer treated as owner; confined to an isolated sandbox database (preview only, rejected live).
 - Returns: shared price-series reader sorts, de-duplicates, drops invalid price levels and withholds history before unconfirmed split-like jumps (stored values never rewritten). AI endpoints blocked for the sandbox.
+- Sandbox outbound-request block; portfolio eligibility allowlist (spot commodities, crypto, rates, FX, volatility and unknown types rejected); currency validation; provider-consistent series; aligned sector/benchmark periods; interval-aware risk; market cron fixed.
 - See docs/PHASE5_1_CORRECTION_REPORT.md.
 
 ## 0.5.0 — Phase 5: Asset research & portfolio intelligence (2026-12-02)

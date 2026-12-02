@@ -94,3 +94,6 @@ Open (iteration_8): sandbox can consume provider quotas; portfolio FX/rates-as-p
 ## 2026-12-02 — Phase 5.1 final targeted pass (version still 0.5.0)
 Done: sandbox outbound block (assert_external_allowed in ProviderAdapter/SEC/OpenAI; require_true_owner on job/AI routes); portfolio kind/currency validation; provider-consistent clean_series, discontinuity suppression (0.81/1.24); sector start+end alignment; weekday-gap risk; cash-only; duplicates; market cron renamed market-collection (was never installed). 97 tests pass.
 Open blocker for v0.5.1: reject spot commodities (cmd:) as portfolio holdings/benchmarks. Noncritical list in docs/PHASE5_1_CORRECTION_REPORT.md.
+
+## 2026-12-02 — v0.5.1 accepted, Phase 5 COMPLETE
+Portfolio eligibility allowlist (eq/oth equity, etf, idx index only); non-positive stored prices block portfolio performance. 100 tests pass. Market cron registered. Wait for explicit Phase 6 authorization.

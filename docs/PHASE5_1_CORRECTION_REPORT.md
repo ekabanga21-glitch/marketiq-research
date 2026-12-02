@@ -1,6 +1,6 @@
 # Phase 5.1 Correction Report — final targeted pass (2026-12-02)
 
-**Status: v0.5.0 retained.** All corrections below are implemented and tested. One HIGH defect, found in the last focused review, is still open (see "Open"). Under the acceptance rule it blocks the v0.5.1 version change until it is fixed or the affected calculation is disabled.
+**Status: ACCEPTED — v0.5.1. Phase 5 complete.** All critical corrections are implemented and verified, including the final spot-commodity correction (section 8).
 
 ## 1. Test-account quota isolation
 **Root cause.** The preview QA identity was confined to the sandbox database, but its requests still reached the real provider and OpenAI credentials. Usage was written to the sandbox counters, so the owner's quota tracking never saw it.
@@ -85,7 +85,7 @@ Price-series notes now appear in:
 None of the 50 stored instruments currently has a discontinuity or provider-mix note.
 
 ## Tests
-**Backend pytest: 97 passed, 0 failed.** Live API checks were run against the preview database. The deterministic tests use an isolated pytest database and do not touch the owner's data. They cover:
+**Backend pytest (before section 8): 97 passed, 0 failed.** Live API checks were run against the preview database. The deterministic tests use an isolated pytest database and do not touch the owner's data. They cover:
 - sandbox 403 on job, refresh, provider and AI endpoints;
 - the provider and OpenAI boundaries making 0 outbound calls;
 - yield, spread, FX and volatility series being rejected;
@@ -107,10 +107,44 @@ None of the 50 stored instruments currently has a discontinuity or provider-mix 
 ## External requests during this pass
 SEC 0 · Finnhub 0 · Alpha Vantage 0 · EODHD 0 · OpenAI 0. The only provider traffic is the owner's scheduled cron, now active.
 
-## Open (blocks v0.5.1)
-- **Spot commodities in portfolios.** WTI, natural gas and other spot commodities are still accepted as holdings. A zero price, or a negative one (WTI in 2020), would make the simulation invalid. The planned fix is to reject spot commodities as holdings and benchmarks, as is already done for yields.
+## 8. Final correction: portfolio eligibility allowlist (resolved)
+`kind_issue` in `api/routers/research.py` is now the single backend eligibility check for portfolio holdings **and** benchmarks. It is applied on create/edit (422) and to saved portfolios (warning; performance disabled; records untouched). It uses an explicit allowlist of (id prefix, kind) pairs with a supported price-return methodology:
 
-## Noncritical follow-ups noted by review
+| Allowed | Examples |
+|---|---|
+| `eq:` equity | listed stocks |
+| `oth:` equity | other listed securities |
+| `etf:` etf | ETFs, including commodity ETFs such as GLD |
+| `idx:` index | labelled as hypothetical index exposure |
+
+Everything else is rejected by default:
+- spot commodities: WTI, Brent, natural gas, gold, silver, copper
+- crypto spot prices
+- yields and spreads
+- FX rates
+- volatility indices
+- economic indicators
+- unknown instrument types
+
+Commodity market data, charts and macro pages are unchanged; the rule applies only to portfolio calculations.
+
+**Invalid observations.** If any holding or the benchmark has a stored zero or negative price, portfolio performance is disabled with an explicit reason. Those observations are not dropped to produce a return.
+
+**Verification**
+- Live, QA sandbox:
+  - a `cmd:wti` holding returned 422 with the reason above;
+  - an `etf:spy.us` holding returned 200 (the test record was soft-deleted afterwards).
+- Tests on the isolated pytest database:
+  - spot commodities and crypto rejected;
+  - the GLD commodity ETF accepted;
+  - unknown types rejected;
+  - a saved WTI portfolio disabled without being modified;
+  - a stored zero price blocking the calculation.
+- **Backend pytest: 100 passed, 0 failed.**
+
+**Scheduler.** The scheduler is registered: the installer log shows "installed 2 cron line(s)", the live crontab contains `*/30 market-collection`, and the applied hash matches `crons.yml`. Its first scheduled run is due at the next half-hour mark. Sector ETF history will then fill through the existing quota-aware rotation; the release does not wait for it.
+
+## Noncritical follow-ups (backlog, not implemented)
 - The Sectors page does not show SPY's own discontinuity note, or the reason when a sector has mismatched dates.
 - Diagnostics for why an individual sector ETF has no data are not shown.
 - The QA sandbox sees 403 on cached Themes.

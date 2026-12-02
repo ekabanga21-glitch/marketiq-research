@@ -245,7 +245,7 @@ SEED = {"idx:spx": [(d, 100 + i) for i, d in enumerate(B)], "idx:ndx": [(d, 200 
 
 def test_existing_portfolio_with_yield_disabled_not_modified():
     out = _analytics({"cash_weight": 0, "positions": [{"instrument_id": "ust:10", "target_weight": 100}]})
-    assert out["performance"] is None and "not a security price" in out["performance_reason"]
+    assert out["performance"] is None and "not a supported security price" in out["performance_reason"]
 
 
 def test_mixed_currency_rejected():
@@ -255,7 +255,7 @@ def test_mixed_currency_rejected():
 
 def test_yield_benchmark_rejected():
     out = _analytics({"cash_weight": 0, "benchmark_id": "ust:10", "positions": [{"instrument_id": "idx:spx", "target_weight": 100}]})
-    assert out["performance"]["benchmark_values"] is None and "not a security price" in out["performance"]["benchmark_note"]
+    assert out["performance"]["benchmark_values"] is None and "not a supported security price" in out["performance"]["benchmark_note"]
 
 
 def test_duplicates_combined_and_known_example():
@@ -312,3 +312,30 @@ def test_master_without_currency_is_unknown():
     from marketiq.api.routers.research import as_instrument, currency_issue
     inst = as_instrument({"_id": "eq:z.us", "name": "Z", "asset_class": "equity", "ticker": "Z"})
     assert inst["currency"] is None and "unknown" in currency_issue(inst, "USD")
+
+
+def test_portfolio_eligibility_allowlist():
+    from marketiq.api.routers.research import as_instrument, kind_issue
+    from marketiq.markets.catalog import INSTRUMENT_MAP as M
+    for i in ("cmd:wti", "cmd:brent", "cmd:natgas", "cmd:copper", "cry:btc"):
+        assert kind_issue(M[i]), i
+    gold = [i for i in M if i.startswith("cmd:") and "gold" in i]
+    assert all(kind_issue(M[g]) for g in gold)
+    gld = as_instrument({"_id": "etf:gld.us", "name": "SPDR Gold Shares", "asset_class": "etf", "ticker": "GLD", "currency": "USD"})
+    assert kind_issue(gld) is None  # commodity ETF is an investable security
+    assert kind_issue({"id": "new:x", "name": "X", "kind": "mystery"}) and kind_issue({"id": "idx:x", "name": "X", "kind": None})
+
+
+def test_existing_spot_commodity_portfolio_disabled():
+    SEED["cmd:wti"] = [(d, 70.0) for d in B]
+    out = _analytics({"cash_weight": 0, "positions": [{"instrument_id": "cmd:wti", "target_weight": 100}]})
+    assert out["performance"] is None and "spot commodity" in out["performance_reason"]
+
+
+def test_nonpositive_prices_block_portfolio():
+    SEED["idx:spx"] = [(d, 0.0 if i == 10 else 100 + i) for i, d in enumerate(B)]
+    try:
+        out = _analytics({"cash_weight": 0, "positions": [{"instrument_id": "idx:spx", "target_weight": 100}]})
+        assert out["performance"] is None and "Zero or negative" in out["performance_reason"]
+    finally:
+        SEED["idx:spx"] = [(d, 100 + i) for i, d in enumerate(B)]

@@ -357,14 +357,17 @@ class Position(BaseModel):
     current_value: Optional[float] = Field(default=None, ge=0)
 
 
-NON_PRICE_PREFIXES = ("ust:", "spr:", "vol:", "fx:", "econ:")
-NON_PRICE_KINDS = {"yield", "spread", "volatility", "fx", "indicator"}
+# Portfolio eligibility allowlist: (id prefix, kind) pairs with a supported price-return methodology. Everything else is rejected.
+PORTFOLIO_ELIGIBLE = {("eq:", "equity"), ("oth:", "equity"), ("etf:", "etf"), ("idx:", "index")}
 
 
 def kind_issue(inst: dict) -> Optional[str]:
-    if inst["kind"] in NON_PRICE_KINDS or inst["id"].startswith(NON_PRICE_PREFIXES):
-        return f"{inst['name']} is a {inst['kind']} series, not a security price — it cannot be a holding or a performance benchmark."
-    return None
+    prefix = inst["id"].split(":", 1)[0] + ":"
+    if (prefix, inst.get("kind")) in PORTFOLIO_ELIGIBLE:
+        return None
+    what = "a spot commodity price" if inst.get("kind") == "commodity" else f"a {inst.get('kind') or 'unknown'} series"
+    return (f"{inst['name']} is {what}, not a supported security price — it cannot be a portfolio holding or performance benchmark "
+            f"(supported: equities, ETFs incl. commodity ETFs, index exposure).")
 
 
 def currency_issue(inst: dict, base: str) -> Optional[str]:
@@ -487,6 +490,12 @@ async def portfolio_analytics(pid: str, owner: dict = Depends(require_owner)):
         out["performance"] = {"type": "Cash only — constant nominal value (no interest modeled)", "start": None, "end": None, "dates": [], "values": [],
                               "benchmark_values": None, "risk": {"observations": 0, "cumulative_return_pct": 0.0, "annualized_volatility_pct": 0.0, "max_drawdown_pct": 0.0},
                               "method": "100% cash held at constant nominal value; no historical interest income is assumed.", "benchmark_note": None, "data_notes": []}
+        return _j(out)
+    bad = await db.price_history.distinct("instrument_id", {"instrument_id": {"$in": list(insts) + ([p["benchmark_id"]] if p.get("benchmark_id") else [])},
+                                                             "value": {"$lte": 0}})
+    if bad:
+        out["performance_reason"] = ("Zero or negative price observations in " + ", ".join(bad) +
+                                     " — price returns are undefined, so performance is not calculated.")
         return _j(out)
     series = {k: await service.series_for(db, k) for k in insts}
     out["data_notes"] = [f"{insts[k]['name']}: {n}" for k, s in series.items() for n in s.notes]
