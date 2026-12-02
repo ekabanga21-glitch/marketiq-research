@@ -86,3 +86,7 @@ News engine implemented (official RSS live, Finnhub adapter awaiting key), News 
 Asset Explorer, SEC EDGAR statements/ratios/valuation, Finnhub profile/earnings/company news, watchlists, ETF manual data, bond calculator, comparison, hypothetical model portfolios. Report: docs/PHASE5_COMPLETION_REPORT.md. Post-review fixes: portfolio weights+cash must equal 100%, quarterly EPS/share averages no longer derived from YTD, missing short-term debt no longer treated as 0, bond maturity must be whole coupon periods.
 Open review points: preview QA identity (PREVIEW_TEST_EMAILS) has owner access in preview by design (never in live); other smaller review suggestions in iteration_7 report.
 Next: wait for explicit Phase 6 authorization. Phase 3 live OpenAI validation still deferred.
+
+## 2026-12-02 — Phase 5.1 corrective (in progress, version kept 0.5.0)
+Done: QA identity isolated to <DB_NAME>_qa_sandbox (not owner; rejected live); AI routes require_true_owner; clean_series split guard (withhold, never rewrite). Report: docs/PHASE5_1_CORRECTION_REPORT.md.
+Open (iteration_8): sandbox can consume provider quotas; portfolio FX/rates-as-prices/gap annualization; sector end-date match; provider splicing; legacy duplicate positions; notes in Markets table/widget.

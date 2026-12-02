@@ -37,38 +37,33 @@ class PriceSeries(list):
         self.notes = notes or []
 
 
-SPLIT_PREFIXES = ("eq:", "etf:")  # instruments whose share prices can split
-POSITIVE_PREFIXES = ("eq:", "etf:", "idx:", "cry:")  # a zero/negative level is invalid for these (not for yields, spreads or oil)
-JUMP_LO, JUMP_HI = 0.55, 1.8  # one-session moves beyond these are treated as possible splits
+SPLIT_PREFIXES = ("eq:", "etf:", "oth:")  # instruments whose share prices can split
+POSITIVE_PREFIXES = ("eq:", "etf:", "oth:", "idx:", "cry:")  # a zero/negative level is invalid for these (not for yields, spreads or oil)
+JUMP_LO, JUMP_HI = 0.72, 1.39  # one-session moves at least this large (covers 3:2 and 4:3 splits) need confirmation
 
 
 def clean_series(inst_id: str, rows: list[dict]) -> PriceSeries:
+    """Stored closes, sorted, one per date, invalid levels dropped. Values are never rewritten: without corporate-action
+    data a split cannot be told apart from a special distribution, so an unconfirmed jump withholds earlier history."""
     by_date = {}
     for r in rows:
         v = r.get("value")
         if v is None or (inst_id.startswith(POSITIVE_PREFIXES) and v <= 0):
             continue
-        by_date[r["date"]] = r  # one observation per date
-    obs = [by_date[d] for d in sorted(by_date)]
-    vals, notes = [r["value"] for r in obs], []
+        by_date[r["date"]] = r
+    obs, notes, cut = [by_date[d] for d in sorted(by_date)], [], 0
     if inst_id.startswith(SPLIT_PREFIXES):
-        cut = 0
         for i in range(1, len(obs)):
             jump = obs[i]["value"] / obs[i - 1]["value"]
             if JUMP_LO < jump < JUMP_HI:
                 continue
             a0, a1 = obs[i - 1].get("adj_close"), obs[i].get("adj_close")
-            adj_r = a1 / a0 if a0 and a1 else None
-            if adj_r and JUMP_LO < adj_r < JUMP_HI:  # provider's adjusted close confirms a corporate action, not a price move
-                f = jump / adj_r
-                vals[:i] = [v * f for v in vals[:i]]
-                notes.append(f"Closes before {obs[i]['date']} split-adjusted by factor {f:.4f} derived from the provider's adjusted close.")
-            else:
-                cut = i
-                notes.append(f"Possible unrecorded split or extreme move on {obs[i]['date']} ({(jump - 1) * 100:+.1f}% in one session); "
-                             f"no corporate-action data, so history before that date is withheld from return calculations.")
-        obs, vals = obs[cut:], vals[cut:]
-    return PriceSeries([(r["date"], v) for r, v in zip(obs, vals)], notes)
+            if a0 and a1 and abs((a1 / a0) / jump - 1) < 0.02:
+                continue  # provider's adjusted close shows the same move: a genuine price change, kept
+            cut = i
+            notes.append(f"Possible split or special distribution on {obs[i]['date']} ({(jump - 1) * 100:+.1f}% in one session) not "
+                         f"confirmed by corporate-action data; history before that date is withheld from return calculations.")
+    return PriceSeries([(r["date"], r["value"]) for r in obs[cut:]], notes)
 
 
 async def series_for(db, inst_id: str, start: str | None = None) -> PriceSeries:

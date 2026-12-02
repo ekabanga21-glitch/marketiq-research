@@ -36,10 +36,15 @@ def test_normalized_starts_at_100_and_change_formula():
     assert round(ch["pct"], 6) == round((60 / 55 - 1) * 100, 6)
 
 
-def test_confirmed_split_adjusted_from_provider_adjusted_close():
+def test_jumps_never_rewrite_values():
+    # 2:1 split or special dividend (adjusted close flat) -> ambiguous -> withheld, stored closes untouched
     s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 102), (D[2], 51)], adj={D[0]: 50, D[1]: 51, D[2]: 51}))
-    assert [round(v, 6) for _, v in s] == [50, 51, 51] and round(pct(s), 6) == 2
-    assert "split-adjusted" in s.notes[0]
+    assert s == [(D[2], 51)] and "withheld" in s.notes[0]
+    # 3:2 split detected
+    assert clean_series("eq:x.us", rows([(D[0], 120), (D[1], 80)])) == [(D[1], 80)]
+    # genuine -50% confirmed by adjusted close -> loss kept
+    g = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 50)], adj={D[0]: 100, D[1]: 50}))
+    assert round(pct(g), 6) == -50 and not g.notes
 
 
 def test_unconfirmed_split_withholds_prior_history():

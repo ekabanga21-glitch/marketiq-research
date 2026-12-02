@@ -11,7 +11,7 @@ from marketiq.ai.engine import AIOutputInvalid, AIUnavailable, ai_spend, availab
 from marketiq.ai.news_analysis import candidates, run_batch
 from marketiq.ai.themes import FILTER_FIELDS, PERIODS, coverage, data_version, generate, theme_events
 from marketiq.audit import audit
-from marketiq.auth.owner import require_owner
+from marketiq.auth.owner import require_true_owner
 from marketiq.core.config import env_configured
 from marketiq.core.db import db
 from marketiq.core.models import as_utc, utcnow
@@ -47,12 +47,12 @@ async def _status_payload() -> dict:
 
 
 @router.get("/ai/status")
-async def ai_status(owner: dict = Depends(require_owner)):
+async def ai_status(owner: dict = Depends(require_true_owner)):
     return _jsonable(await _status_payload())
 
 
 @router.put("/ai/settings")
-async def update_ai_settings(body: AISettingsUpdate, owner: dict = Depends(require_owner)):
+async def update_ai_settings(body: AISettingsUpdate, owner: dict = Depends(require_true_owner)):
     changes = body.model_dump(exclude_none=True)
     if not changes:
         raise HTTPException(status_code=422, detail="No changes supplied")
@@ -66,7 +66,7 @@ class Approval(BaseModel):
 
 
 @router.post("/ai/approve")
-async def approve_ai(body: Approval, owner: dict = Depends(require_owner)):
+async def approve_ai(body: Approval, owner: dict = Depends(require_true_owner)):
     if not body.confirm:
         raise HTTPException(status_code=422, detail="Explicit confirmation required")
     if not env_configured("OPENAI_API_KEY"):
@@ -80,7 +80,7 @@ async def approve_ai(body: Approval, owner: dict = Depends(require_owner)):
 
 
 @router.post("/ai/revoke")
-async def revoke_ai(owner: dict = Depends(require_owner)):
+async def revoke_ai(owner: dict = Depends(require_true_owner)):
     await db.ai_settings.update_one({"_id": "openai"}, {"$set": {"approved_at": None, "approved_snapshot": None}}, upsert=True)
     await db.provider_configs.update_one({"provider_id": "openai"}, {"$set": {"enabled": False, "updated_at": utcnow()}})
     await audit("ai_paid_requests_revoked", owner["user_id"], {})
@@ -100,7 +100,7 @@ async def _batch(ids: list[ObjectId], force: bool) -> None:
 
 
 @router.post("/ai/analyze", status_code=202)
-async def analyze(body: AnalyzeRequest, background: BackgroundTasks, owner: dict = Depends(require_owner)):
+async def analyze(body: AnalyzeRequest, background: BackgroundTasks, owner: dict = Depends(require_true_owner)):
     try:
         ids = list(dict.fromkeys(ObjectId(i) for i in body.event_ids))
     except (InvalidId, TypeError):
@@ -120,13 +120,13 @@ async def analyze(body: AnalyzeRequest, background: BackgroundTasks, owner: dict
 
 
 @router.get("/ai/candidates")
-async def ai_candidates(owner: dict = Depends(require_owner), limit: int = 5):
+async def ai_candidates(owner: dict = Depends(require_true_owner), limit: int = 5):
     evs = await candidates(db, min(max(limit, 1), 10))
     return {"items": [{"id": str(e["_id"]), "headline": e["headline"], "quality": e.get("quality"), "category": e.get("category")} for e in evs]}
 
 
 @router.get("/ai/analyses/{analysis_id}")
-async def get_analysis(analysis_id: str, owner: dict = Depends(require_owner)):
+async def get_analysis(analysis_id: str, owner: dict = Depends(require_true_owner)):
     try:
         doc = await db.ai_analyses.find_one({"_id": ObjectId(analysis_id)}, {"output": 0, "cache_key": 0})
     except InvalidId:
@@ -141,7 +141,7 @@ def _filters(region, sector, industry, asset_class) -> dict:
 
 
 @router.get("/themes")
-async def get_themes(owner: dict = Depends(require_owner), period: Period = "week", region: Optional[str] = None,
+async def get_themes(owner: dict = Depends(require_true_owner), period: Period = "week", region: Optional[str] = None,
                      sector: Optional[str] = None, industry: Optional[str] = None, asset_class: Optional[str] = None):
     filters = _filters(region, sector, industry, asset_class)
     run = await db.theme_runs.find_one({"period": period, "filters": filters}, sort=[("generated_at", -1)])
@@ -160,7 +160,7 @@ class ThemeRequest(BaseModel):
 
 
 @router.post("/themes/generate")
-async def generate_themes(body: ThemeRequest, owner: dict = Depends(require_owner)):
+async def generate_themes(body: ThemeRequest, owner: dict = Depends(require_true_owner)):
     if not await _acquire_lock(db, "ai_analysis", minutes=10):
         raise HTTPException(status_code=409, detail="An AI job (analysis or theme generation) is already running")
     try:

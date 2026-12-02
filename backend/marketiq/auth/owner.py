@@ -79,3 +79,10 @@ async def require_owner(user: dict = Depends(require_user)) -> dict:
     if not known:
         await notify(uid, "Workspace initialized", "Identity verified. MarketIQ workspace is active.")
     return grant
+
+
+async def require_true_owner(owner: dict = Depends(require_owner)) -> dict:
+    """Paid or quota-consuming actions (AI spend): the real owner only, never a preview QA sandbox identity."""
+    if owner.get("sandbox"):
+        raise HTTPException(status_code=403, detail="Not available to the preview QA sandbox identity")
+    return owner
