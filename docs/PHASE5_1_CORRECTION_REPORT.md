@@ -1,114 +1,135 @@
-# Phase 5.1 Correction Report (2026-12-02)
+# Phase 5.1 Correction Report — final targeted pass (2026-12-02)
 
-**Status: partially accepted. Version stays at v0.5.0.** Correction A (owner-only access) passed its checks. Correction B (historical returns) fixed the split defect, but the second acceptance review found further return-accuracy defects (listed below), so v0.5.1 has not been applied.
+**Status: v0.5.0 retained.** All corrections below are implemented and tested. One HIGH defect, found in the last focused review, is still open (see "Open"). Under the acceptance rule it blocks the v0.5.1 version change until it is fixed or the affected calculation is disabled.
 
-## A. Owner-only access
-**Root cause:** `allowed_owner_emails()` added `PREVIEW_TEST_EMAILS` to the owner allowlist in preview. The QA identity therefore passed `require_owner` and read and wrote the single shared owner database.
+## 1. Test-account quota isolation
+**Root cause.** The preview QA identity was confined to the sandbox database, but its requests still reached the real provider and OpenAI credentials. Usage was written to the sandbox counters, so the owner's quota tracking never saw it.
 
-**Correction**
-- `allowed_owner_emails()` now returns `OWNER_EMAIL` only.
-- In preview, QA identities (`sandbox_test_emails()`) are authenticated but sent to a separate database, `<DB_NAME>_qa_sandbox`. This is done by a request-scoped database proxy (`core/db.py`, `_ScopedDB`/`use_sandbox`) that is set inside `require_owner`.
-- QA identities are rejected entirely in live.
-- AI endpoints, which involve paid usage, require `require_true_owner`, so the sandbox gets 403 there.
-- The sandbox was seeded once with a copy of public market prices, the instrument directory and collection state only. It contains no owner records.
-- Owner data was not changed or deleted.
+**Fix (implemented at the outbound boundary)**
+- `core/db.assert_external_allowed()` raises `SandboxBlocked` (HTTP 403) whenever a sandbox request is active. It is called in:
+  - `ProviderAdapter.request`, which covers all providers, including SEC, Finnhub, EODHD, Alpha Vantage, FRED and provider verification;
+  - the SEC/Finnhub redirect download;
+  - the OpenAI client.
+- Background tasks started by a sandbox request inherit the same block.
+- Endpoints that queue jobs or change scheduling now use `require_true_owner`:
+  - `/markets/collect`
+  - `/news/collect`
+  - `/assets/{id}/refresh`
+  - `/assets/directory/refresh`
+  - `PATCH /providers/{id}`
+  - all `/ai/*` and themes routes
+- Cron webhooks run without a sandbox context, so the owner's scheduled collection is unaffected.
 
-**Verification (live API plus a direct database check)**
+**Live verification.** With the QA token, all five job and AI endpoints returned 403. The owner's API usage was unchanged (0 new requests) and the sandbox's API usage stayed at 0. The QA identity remains rejected in production.
 
-| Check | Result |
-|---|---|
-| Unauthenticated `/api/watchlists` | 401 |
-| Non-owner (`intruder`) `/api/portfolios` | 403 |
-| QA `/api/watchlists` | 200, empty sandbox list |
-| QA creates a watchlist | Written to the sandbox (owner DB count stayed at 2; sandbox count became 1) |
-| QA `/api/ai/status` | 403 |
-| Owner access | The code path is unchanged (`OWNER_EMAIL`). Not tested by a live login, because the owner password is private. |
+## 2. Portfolio instrument and currency validation
+- **Holdings and benchmarks.** Yields, spreads, FX rates, volatility indices and economic indicators are rejected when a portfolio is created or edited (422). Live check: a `ust:10` holding returned 422.
+- **Existing portfolios** that already contain such series show a warning and their performance is disabled. Stored records are never modified.
+- **Currency.** Performance is disabled when an instrument's currency differs from the portfolio's base currency, or when its currency is unknown.
+  - Master records without currency metadata are no longer assumed to be USD (all 31,400 current records do carry a currency).
+  - Benchmarks follow the same rules.
+  - Static allocation analysis stays available.
+  - No FX rates are assumed. Full currency-adjusted performance is a future enhancement.
+- **Index and commodity exposure** is labelled as hypothetical (not directly investable).
 
-The same rule applies in preview and production. In production the QA identity is rejected.
+## 3. Return calculations
+**Root cause.** The shared reader `series_for` returned raw closes with no corporate-action check. Pass 1 then substituted adjusted closes, which the review showed was unsafe.
 
-## B. Historical returns
-**Root cause:** the shared reader (`markets/service.py: series_for`) returned raw unadjusted closes and applied no corporate-action check. A stock split (for example 2:1, $100 to $50) was therefore reported as a −50% return in:
-- Markets and Sectors
-- Asset charts and comparisons
-- Portfolio simulations
-
-My first fix also rewrote earlier closes using the provider's adjusted close. The review showed this approach was wrong:
-- It confused special dividends with splits.
-- It missed 3:2 splits.
-- It dropped genuine losses.
-- It replaced stored price levels.
-
-**Final correction (`clean_series`)**
-- Observations are sorted, kept to one per date, and missing or non-positive price levels are dropped. Negative yields and negative oil prices remain valid.
-- Stored values are never rewritten.
-- For `eq:`, `etf:` and `oth:` instruments, a one-session move of −28% or more, or +39% or more, is accepted only when the provider's adjusted close shows the same move.
-- Otherwise, the history before that date is withheld from return calculations and an explicit note is shown. The note is surfaced in:
-  - chart warnings
-  - Sectors (`series_notes`)
-  - portfolio `data_notes`
+**Final behaviour of `clean_series`**
+- Observations are sorted with one per date. Missing and non-positive price levels are dropped; negative yields and oil prices remain valid.
+- Stored values are never rewritten, and adjusted closes are never substituted.
+- **Provider consistency:** when a series holds rows from more than one provider, only rows from the provider of the latest observation are used, with a note.
+- **Asset refresh** no longer writes Alpha Vantage closes over a catalog series collected by another provider (for example SPY from EODHD).
+- **Unverified discontinuities:** for stocks, ETFs and other listed securities, a one-session move of −19% or more, or +24% or more, is kept only when the provider's adjusted close shows the same move. Otherwise it is marked as an unverified price discontinuity and:
+  - returns across that date are suppressed;
+  - the note states the actual start date of the valid history.
+- This threshold covers 5:4 and larger splits. It does not detect every split or special dividend.
 - Formulas confirmed:
   - Return = End/Start − 1
-  - Normalized = 100 × P/P₀
-  - Dates are aligned on common dates only, with no filling.
+  - Normalized value = 100 × P/P₀
+  - Comparisons use the common dates only, with no filling.
 
-**Stored data impact:** none of the 50 stored instruments trigger a note, so no existing displayed figure changed. Derived results are calculated on demand, so nothing stored needed invalidation.
+## 4. Benchmark and sector alignment
+- Sector excess return now requires the same **start and end** observation dates as SPY. Otherwise it is shown as n/a (covered by a test).
+- Portfolio benchmarks need an observation on every simulation date, so start and end always match. Relative metrics are omitted otherwise, with a note.
 
-## Live reconciliation (stored data, no new provider requests)
+## 5. Portfolio risk
+- **Irregular intervals:** a return only counts as a one-session return when at most one weekday (a holiday) is missing between the two observations. Risk metrics are suppressed with a note when fewer than 59 such returns exist or when more than 5% of intervals are irregular.
+- **Valid zeros:** zero volatility and zero tracking error are shown as 0. Sharpe and information ratio are not shown when their denominator is zero.
+- **Duplicate positions** are combined for analysis with a note; stored positions are not changed.
+- **Cash-only portfolios** are supported at a constant nominal value, with no interest assumed.
+
+## 6. Warning propagation
+Price-series notes now appear in:
+- Markets tables ("Data limitation" label plus the note text)
+- the Overview market widgets
+- Sectors rows and the Overview sector widget
+- asset and comparison charts (via history warnings)
+- portfolios, including when performance is unavailable
+
+## 7. Sector ETF collection
+**Root cause:** the scheduled job name `market-data-collection` was 22 characters, over the 21-character limit. The cron installer rejected the file every minute and kept only the news job, so scheduled market collection had **never run**. All Phase 4 market data came from manual runs.
+
+**Fix:** the job was renamed `market-collection`, and the installer now reports "installed 2 cron line(s)". The existing quota-aware rotation (18 EODHD requests a day, never-collected instruments first) will fill sector ETF history over the next few days. No bulk download was started.
+
+## Numerical reconciliation (live stored data)
 
 | Instrument | Provider | Period | Start | End | Expected | App | Result |
 |---|---|---|---|---|---|---|---|
-| AAPL (`eq:aapl.us`) | Alpha Vantage | 3M | 2026-09-02, 324.96 | 2026-12-02, 350.95 | +7.9979% | +7.9979% | Pass |
-| EEM (`etf:eem.us`) | Alpha Vantage | 1M | 2026-11-02, 61.11 | 2026-12-02, 59.98 | −1.8491% | −1.8491% | Pass |
-| S&P 500 (`idx:spx`) | FRED | 1Y | 2025-12-01, 6812.63 | 2026-12-01, 7404.20 | +8.6834% | +8.6834% | Pass |
-| AAPL vs S&P 500 comparison | — | 3M | 2026-09-02 | 2026-12-01 | normalized 108.0718 / 96.5774 | same | Pass |
+| AAPL | Alpha Vantage | 3M | 2026-09-02, 324.96 | 2026-12-02, 350.95 | +7.9979% | +7.9979% | Pass |
+| EEM | Alpha Vantage | 1M | 2026-11-02, 61.11 | 2026-12-02, 59.98 | −1.8491% | −1.8491% | Pass |
+| S&P 500 | FRED | 1Y | 2025-12-01, 6812.63 | 2026-12-01, 7404.20 | +8.6834% | +8.6834% | Pass |
+| AAPL vs S&P 500 comparison | — | 3M | 2026-09-02 | 2026-12-01 | 108.0718 / 96.5774 | same | Pass |
 | Portfolio: 60% AAPL / 40% S&P 500, $100k | — | — | 2026-07-13 | 2026-12-01 | $105,814.82 | $105,814.82 | Pass |
 
-Sector ETFs (XL*) have no stored history yet: the EODHD rotation hasn't collected them. EEM was used as the ETF example.
+None of the 50 stored instruments currently has a discontinuity or provider-mix note.
 
 ## Tests
-- Backend pytest: **74 passed, 0 failed**.
-- New tests (`tests/test_phase5_1.py`) cover:
-  - prices moving 100→120, 100→80 and unchanged
-  - reverse-ordered input and duplicate dates
-  - invalid observations
-  - negative yields
-  - normalized values starting at 100
-  - ambiguous 2:1 and 3:2 jumps being withheld
-  - a genuine loss confirmed by the adjusted close
-  - a genuine move on an index
-  - alignment on common dates
-  - a known buy-and-hold example (925.0)
-  - drawdown
-  - QA identity not being an owner
-  - QA identity never honoured in live
-  - sandbox routing
+**Backend pytest: 97 passed, 0 failed.** Live API checks were run against the preview database. The deterministic tests use an isolated pytest database and do not touch the owner's data. They cover:
+- sandbox 403 on job, refresh, provider and AI endpoints;
+- the provider and OpenAI boundaries making 0 outbound calls;
+- yield, spread, FX and volatility series being rejected;
+- mixed and unknown currency;
+- an existing yield-only portfolio being disabled;
+- a yield benchmark being rejected;
+- duplicate positions, with a known 60/40 example;
+- cash-only portfolios;
+- irregular intervals, including a Monday-to-Thursday gap;
+- valid zero volatility and tracking error;
+- mixed-provider and adjusted-close handling;
+- 2:1, 3:2 and 4:3 discontinuities;
+- genuine confirmed losses being kept;
+- sector start and end date alignment;
+- basic return formulas.
 
-## External provider requests
-SEC 0 · Finnhub 0 · Alpha Vantage 0 · EODHD 0 · OpenAI 0.
+**Browser:** checked Markets, Sectors, the comparison chart and portfolio analytics, including cash-only, with the QA sandbox identity.
 
-## Unresolved findings from acceptance review (iteration 8) — still open
-**Return accuracy**
-- Portfolios mix currencies without FX conversion (DAX in a USD portfolio).
-- Treasury yields are accepted as portfolio holdings or benchmarks and treated as prices.
-- Risk is annualized with √252 even when common dates have gaps.
-- Sector excess returns check matching start dates but not matching end dates.
-- Returns can be spliced across providers when SPY is refreshed from Alpha Vantage.
-- Older stored portfolios with duplicate positions are calculated incorrectly.
-- Zero tracking error or zero volatility shows as n/a.
-- A 100%-cash portfolio cannot be simulated.
-- Split notes are not shown in the Markets table, the Overview widget, or in early "insufficient history" responses.
+## External requests during this pass
+SEC 0 · Finnhub 0 · Alpha Vantage 0 · EODHD 0 · OpenAI 0. The only provider traffic is the owner's scheduled cron, now active.
 
-**Security and quotas**
-- The QA sandbox can still trigger provider data collection, which shares the owner's provider quota but records usage in the sandbox.
+## Open (blocks v0.5.1)
+- **Spot commodities in portfolios.** WTI, natural gas and other spot commodities are still accepted as holdings. A zero price, or a negative one (WTI in 2020), would make the simulation invalid. The planned fix is to reject spot commodities as holdings and benchmarks, as is already done for yields.
 
-**Tests**
-- Endpoint-level isolation tests are not yet written.
-- Tests for mixed adjusted and unadjusted data and for benchmark-date compatibility are not yet written.
+## Noncritical follow-ups noted by review
+- The Sectors page does not show SPY's own discontinuity note, or the reason when a sector has mismatched dates.
+- Diagnostics for why an individual sector ETF has no data are not shown.
+- The QA sandbox sees 403 on cached Themes.
+- Collection buttons stay visible for the QA identity.
+- Global ETFs (ACWI, EFA, EEM) are labelled "equity (index)" in allocation.
+- An invalid saved benchmark is not reported for cash-only or short-history portfolios.
 
-## Remaining limitations (unchanged backlog)
-- Phase 3 live OpenAI validation.
-- Economic consensus unavailable.
-- Calendar does not reconcile rescheduled dates.
-- Provider licensing is personal-use only.
-- International asset coverage is limited.
-- ETF holdings and individual bond data are unavailable via API.
+## Backlog preserved (not implemented)
+- Phase 3 OpenAI funding and live validation
+- Economic consensus coverage
+- Calendar rescheduling
+- International company financial statements
+- ETF holdings and dividend data
+- Analyst estimate revisions
+- Currency-adjusted performance
+- Advanced portfolio analytics
+- Data licensing verification
+
+## Owner verification
+1. Sign in with your owner account. Check that your watchlists and portfolios appear and that "Collect now" works.
+2. After the next half-hour mark, Settings → API usage should show scheduled EODHD requests.
+3. Push to GitHub using **Save to GitHub** in the chat input (I can't push to `ekabanga21-glitch/marketiq-research` from here).

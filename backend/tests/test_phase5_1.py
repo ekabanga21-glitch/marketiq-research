@@ -18,9 +18,9 @@ def pct(s):
 
 
 def test_simple_returns():
-    assert round(pct(clean_series("eq:x.us", rows([(D[0], 100), (D[1], 120)]))), 10) == 20
-    assert round(pct(clean_series("eq:x.us", rows([(D[0], 100), (D[1], 80)]))), 10) == -20
-    assert pct(clean_series("eq:x.us", rows([(D[0], 100), (D[1], 100)]))) == 0
+    assert round(pct(clean_series("idx:x", rows([(D[0], 100), (D[1], 120)]))), 10) == 20
+    assert round(pct(clean_series("idx:x", rows([(D[0], 100), (D[1], 80)]))), 10) == -20
+    assert pct(clean_series("idx:x", rows([(D[0], 100), (D[1], 100)]))) == 0
 
 
 def test_reverse_order_duplicates_and_invalid():
@@ -291,3 +291,24 @@ def test_sector_excess_requires_same_end_date():
     rows = {r["id"]: r for r in res["rows"]}
     assert rows[sec[1]]["excess_pp"] is not None
     assert rows[sec[0]]["excess_pp"] is None  # different effective end date -> no excess return
+
+
+def test_equity_large_move_confirmed_kept():
+    s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 80)], adj={D[0]: 99, D[1]: 79.2}))
+    assert round(pct(s), 6) == -20 and not s.notes
+
+
+def test_four_for_three_split_suppressed():
+    s = clean_series("eq:x.us", rows([(D[0], 100), (D[1], 75)]))
+    assert s == [(D[1], 75)] and s.notes
+
+
+def test_mon_to_thu_gap_is_not_one_session():
+    assert an.missed_weekdays("2026-01-05", "2026-01-08") == 2 and an.missed_weekdays("2026-01-09", "2026-01-12") == 0
+    assert an.missed_weekdays("2026-01-09", "2026-01-13") == 1  # weekend + one holiday allowed
+
+
+def test_master_without_currency_is_unknown():
+    from marketiq.api.routers.research import as_instrument, currency_issue
+    inst = as_instrument({"_id": "eq:z.us", "name": "Z", "asset_class": "equity", "ticker": "Z"})
+    assert inst["currency"] is None and "unknown" in currency_issue(inst, "USD")

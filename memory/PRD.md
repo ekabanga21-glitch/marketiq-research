@@ -90,3 +90,7 @@ Next: wait for explicit Phase 6 authorization. Phase 3 live OpenAI validation st
 ## 2026-12-02 — Phase 5.1 corrective (in progress, version kept 0.5.0)
 Done: QA identity isolated to <DB_NAME>_qa_sandbox (not owner; rejected live); AI routes require_true_owner; clean_series split guard (withhold, never rewrite). Report: docs/PHASE5_1_CORRECTION_REPORT.md.
 Open (iteration_8): sandbox can consume provider quotas; portfolio FX/rates-as-prices/gap annualization; sector end-date match; provider splicing; legacy duplicate positions; notes in Markets table/widget.
+
+## 2026-12-02 — Phase 5.1 final targeted pass (version still 0.5.0)
+Done: sandbox outbound block (assert_external_allowed in ProviderAdapter/SEC/OpenAI; require_true_owner on job/AI routes); portfolio kind/currency validation; provider-consistent clean_series, discontinuity suppression (0.81/1.24); sector start+end alignment; weekday-gap risk; cash-only; duplicates; market cron renamed market-collection (was never installed). 97 tests pass.
+Open blocker for v0.5.1: reject spot commodities (cmd:) as portfolio holdings/benchmarks. Noncritical list in docs/PHASE5_1_CORRECTION_REPORT.md.

@@ -39,7 +39,7 @@ class PriceSeries(list):
 
 SPLIT_PREFIXES = ("eq:", "etf:", "oth:")  # instruments whose share prices can split
 POSITIVE_PREFIXES = ("eq:", "etf:", "oth:", "idx:", "cry:")  # a zero/negative level is invalid for these (not for yields, spreads or oil)
-JUMP_LO, JUMP_HI = 0.72, 1.39  # one-session moves at least this large (covers 3:2 and 4:3 splits) need confirmation
+JUMP_LO, JUMP_HI = 0.81, 1.24  # one-session moves this large (covers 5:4, 4:3, 3:2 and larger splits) need confirmation; not exhaustive
 
 
 def clean_series(inst_id: str, rows: list[dict]) -> PriceSeries:

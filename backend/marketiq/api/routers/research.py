@@ -40,8 +40,8 @@ def _j(v):
 
 def as_instrument(m: dict) -> dict:
     """Master record → the Phase 4 instrument shape so existing price/chart services are reused."""
-    return {"id": m["_id"], "name": m["name"], "group": m["asset_class"], "kind": "etf" if m["asset_class"] == "etf" else "equity", "unit": f"{m.get('currency') or 'USD'} per share",
-            "currency": m.get("currency") or "USD", "country": m.get("country"), "history": ("alpha_vantage", m["ticker"]), "quote": ("finnhub", m["ticker"]),
+    return {"id": m["_id"], "name": m["name"], "group": m["asset_class"], "kind": "etf" if m["asset_class"] == "etf" else "equity", "unit": f"{m.get('currency') or 'Unknown currency'} per share",
+            "currency": m.get("currency") or None, "country": m.get("country"), "history": ("alpha_vantage", m["ticker"]), "quote": ("finnhub", m["ticker"]),
             "proxy_for": None, "exchange": m.get("exchange"), "symbol": m["ticker"], "base_currency": None, "quote_currency": None, "sector": m.get("sector"),
             "note": "Alpha Vantage daily close (unadjusted, ~100 trading days on the free plan)", "adjustment": "Unadjusted — price return only", "priority": 9}
 
@@ -172,7 +172,9 @@ async def refresh_asset(inst_id: str, owner: dict = Depends(require_true_owner))
         for e in upd["earnings"]:
             await db.consensus_estimates.update_one({"instrument_id": inst_id, "source": "finnhub", "metric": "eps", "period": e.get("period"), "estimate": e.get("estimate")},
                                                     {"$setOnInsert": {"first_seen": now, **e}}, upsert=True)
-    if not inst_id.startswith(("idx:", "ust:", "spr:", "fx:", "cmd:", "vol:", "cry:")):
+    if inst["history"][0] != "alpha_vantage":  # catalog series collected by its own provider are never overwritten with another provider's closes
+        errors["price_history"] = f"History is collected by the scheduled {inst['history'][0]} job; not replaced from another provider."
+    elif not inst_id.startswith(("idx:", "ust:", "spr:", "fx:", "cmd:", "vol:", "cry:")):
         cfg = await db.provider_configs.find_one({"provider_id": "alpha_vantage"}) or {}
         used = await _sum(db, {"provider_id": "alpha_vantage", "occurred_at": {"$gte": day_start(now)}}, "units")
         if cfg.get("daily_request_limit", 0) - used > AV_RESERVE and (await _ready(db, "alpha_vantage"))[0]:

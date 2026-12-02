@@ -1,6 +1,6 @@
 """Documented, tested research calculations. None = unavailable; "NM" = not meaningful (unsuitable denominator)."""
 import math
-from datetime import date
+from datetime import date, timedelta
 
 from marketiq.markets import calc
 
@@ -179,17 +179,23 @@ def corr(a, b):
     return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (len(a) - 1) / sa / sb
 
 
-MAX_GAP_DAYS = 4  # a weekend plus one holiday; longer gaps are not one-session returns
+MAX_GAP_DAYS = 4
+
+
+def missed_weekdays(a: str, b: str) -> int:
+    """Weekdays strictly between two observations; more than one (i.e. beyond a single holiday) is not a one-session return."""
+    d0, d1 = date.fromisoformat(a), date.fromisoformat(b)
+    return sum(1 for k in range(1, (d1 - d0).days) if (d0 + timedelta(days=k)).weekday() < 5)
 MIN_RETURNS = 59
 
 
 def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252, dates=None):
     out = {"observations": len(port_vals), "max_drawdown_pct": max_drawdown(port_vals), "cumulative_return_pct": (port_vals[-1] / port_vals[0] - 1) * 100,
            "annualized_volatility_pct": None}
-    ok = [i for i in range(1, len(port_vals)) if dates is None or days_between(dates[i - 1], dates[i]) <= MAX_GAP_DAYS]
+    ok = [i for i in range(1, len(port_vals)) if dates is None or missed_weekdays(dates[i - 1], dates[i]) <= 1]
     if len(ok) < MIN_RETURNS or len(ok) < 0.95 * (len(port_vals) - 1):
         out["risk_note"] = (f"Risk metrics suppressed: only {len(ok)} of {len(port_vals) - 1} returns are between consecutive sessions "
-                            f"(gap ≤ {MAX_GAP_DAYS} days); irregular intervals are not annualized as daily returns.")
+                            f"(at most one missed weekday); irregular intervals are not annualized as daily returns.")
         if bench_vals:
             out["benchmark_return_pct"] = (bench_vals[-1] / bench_vals[0] - 1) * 100
         return out
