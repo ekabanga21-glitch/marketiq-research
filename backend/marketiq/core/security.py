@@ -46,10 +46,11 @@ class SlidingWindowLimiter:
 
 
 class RegistrationBlockMiddleware(BaseHTTPMiddleware):
-    """Production relay: reject Clerk sign-up calls outright (owner sign-in, reset and sign-out unaffected)."""
+    """Production relay: reject Clerk sign-up calls once the owner exists (sign-in, reset and sign-out unaffected)."""
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path.startswith(f"{CLERK_PROXY_PREFIX}/v1/client/sign_ups"):
+        from marketiq.auth.registration import state as registration
+        if request.url.path.startswith(f"{CLERK_PROXY_PREFIX}/v1/client/sign_ups") and registration["owner_exists"] is not False:
             return JSONResponse({"errors": [{"code": "registration_closed", "message": "Registration is closed"}]}, status_code=403)
         return await call_next(request)
 

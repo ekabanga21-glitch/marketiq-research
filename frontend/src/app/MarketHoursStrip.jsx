@@ -21,22 +21,20 @@ function countdown(iso, now) {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 }
 
-function MarketChip({ m, now, timeZone, locale }) {
+function MarketChip({ m, now, timeZone, locale, stale }) {
   const meta = STATUS[m.status] || STATUS.closed;
   const Icon = meta.icon;
   const verb = m.next_event.type === "close" ? "Closes" : m.next_event.type === "break" ? "Breaks" : "Opens";
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div tabIndex={0} className="flex shrink-0 items-center gap-1.5 border-r border-mq-line px-3 last:border-r-0" data-testid={`market-chip-${m.id}`}>
+        <div tabIndex={0} className={`flex shrink-0 items-center gap-1.5 border-r border-mq-line px-3 last:border-r-0 ${stale ? "opacity-50" : ""}`} data-testid={`market-chip-${m.id}`}>
           <span className="text-[11px] font-medium text-mq-text">{m.name}</span>
           <span className="mq-num text-[11px] text-mq-muted" data-testid={`market-local-time-${m.id}`}>{localTime(now, m.timezone)}</span>
           <span className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase ${meta.tone}`} data-testid={`market-status-${m.id}`}>
             <Icon className="h-3 w-3" aria-hidden="true" />{m.status_label}
           </span>
-          {m.session_label && m.status !== "break" && m.session_label !== m.status_label && (
-            <span className="hidden text-[10px] text-mq-muted 2xl:inline">{m.session_label}</span>
-          )}
+          {m.session_label && <span className="hidden text-[10px] text-mq-muted xl:inline" data-testid={`market-session-${m.id}`}>{m.session_label}</span>}
           {m.early_close && <span className="font-mono text-[9px] uppercase text-mq-warn">Early close</span>}
           <span className="mq-num text-[10px] text-mq-muted" data-testid={`market-next-${m.id}`}>{verb} in {countdown(m.next_event.at, now)}</span>
         </div>
@@ -56,7 +54,7 @@ function MarketChip({ m, now, timeZone, locale }) {
 export function MarketHoursStrip() {
   const { api, timeZone, locale } = useWorkspace();
   const [now, setNow] = useState(new Date());
-  const { data, isError, refetch } = useQuery({ queryKey: ["market-hours"], queryFn: async () => (await api.get("/markets/hours")).data, refetchInterval: 60000 });
+  const { data, isError, isLoading, refetch } = useQuery({ queryKey: ["market-hours"], queryFn: async () => (await api.get("/markets/hours")).data, refetchInterval: 60000 });
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -73,8 +71,13 @@ export function MarketHoursStrip() {
         </TooltipTrigger>
         <TooltipContent className="max-w-xs text-xs">{data ? `${data.disclaimer} Source: ${data.source}.` : "Loading…"}</TooltipContent>
       </Tooltip>
-      {isError && <span className="px-3 text-[11px] text-mq-neg" data-testid="market-hours-error">Market hours unavailable</span>}
-      {data?.markets?.map((m) => <MarketChip key={m.id} m={m} now={now} timeZone={timeZone} locale={locale} />)}
+      {isLoading && <span className="px-3 text-[11px] text-mq-muted" data-testid="market-hours-loading">Loading schedules…</span>}
+      {isError && (
+        <span className="px-3 font-mono text-[10px] uppercase text-mq-neg" data-testid="market-hours-error">
+          {data ? `Stale — refresh failed, last computed ${formatTimestamp(data.computed_at, timeZone, locale)}` : "Market hours unavailable"}
+        </span>
+      )}
+      {data?.markets?.map((m) => <MarketChip key={m.id} m={m} now={now} timeZone={timeZone} locale={locale} stale={isError} />)}
     </div>
   );
 }

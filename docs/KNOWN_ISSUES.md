@@ -14,4 +14,5 @@
 | 10 | Market-hours strip is schedule-based (exchange_calendars) | Unscheduled halts/closures not reflected; NYSE extended hours shown as generic 04:00–20:00 ET; future ad-hoc holidays depend on library updates | Labelled "Scheduled hours" in UI |
 | 11 | Signed-out session tokens remain valid until expiry (~60 s Clerk default) | Small window | Revisit in Phase 8 security review |
 | 12 | Rate limiter keys on first X-Forwarded-For value | Spoofable behind ingress | Revisit in Phase 8 |
+| 14 | Fresh production deployment | Owner must create the account once via the owner-setup page (allowlisted email only); it closes automatically | Documented |
 | 13 | ChatGPT model/key choice for AI integration not yet answered | AI not connected | Ask again when Phase 3 starts |

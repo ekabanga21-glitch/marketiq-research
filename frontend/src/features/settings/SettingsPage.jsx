@@ -73,9 +73,12 @@ export default function SettingsPage() {
   const location = useLocation();
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [touched, setTouched] = useState(() => new Set());
   const providers = useQuery({ queryKey: ["providers"], queryFn: async () => (await api.get("/providers")).data });
 
-  useEffect(() => { if (prefs && !form) setForm(prefs); }, [prefs, form]);
+  useEffect(() => {
+    if (prefs) setForm((f) => (f ? { ...prefs, ...Object.fromEntries([...touched].map((k) => [k, f[k]])) } : prefs));
+  }, [prefs]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (form && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
   }, [location.hash, form]);
@@ -84,14 +87,15 @@ export default function SettingsPage() {
     return <div className="mq-panel p-4 text-sm" data-testid="settings-error">Could not load settings. <button className="text-mq-accent underline" onClick={() => refetchPrefs()} data-testid="settings-retry-button">Retry</button></div>;
   }
   if (prefsLoading || !form) return <Skeleton className="h-96" />;
-  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
-  const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== prefs[k]));
+  const set = (key, value) => { setForm((f) => ({ ...f, [key]: value })); setTouched((t) => new Set(t).add(key)); };
+  // Only fields edited on this page are sent, so top-bar theme/sidebar/demo changes are never overwritten.
+  const changed = Object.fromEntries([...touched].filter((k) => form[k] !== prefs[k]).map((k) => [k, form[k]]));
   const dirty = Object.keys(changed).length > 0;
   const openai = providers.data?.items?.find((p) => p.id === "openai");
 
   const save = async () => {
     setSaving(true);
-    try { const saved = await savePreferences(changed); setForm(saved); if (changed.theme) setTheme(saved.theme); } catch {} finally { setSaving(false); }
+    try { const saved = await savePreferences(changed); setForm(saved); setTouched(new Set()); if (changed.theme) setTheme(saved.theme); } catch {} finally { setSaving(false); }
   };
 
   return (

@@ -30,6 +30,11 @@ async def health():
     return {"status": "ok", "version": APP_VERSION}
 
 
+@router.get("/auth/registration")
+async def registration_status():
+    return {"owner_setup_open": registration_state["owner_exists"] is False}
+
+
 @router.get("/me")
 async def me(owner: dict = Depends(require_owner)):
     return {"email": owner["email"], "env": owner["env"], "role": "owner"}

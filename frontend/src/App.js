@@ -6,7 +6,7 @@ import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { WorkspaceProvider } from "@/context/WorkspaceContext";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SignInPage } from "@/features/auth/AuthPages";
+import { SignInPage, OwnerSetupPage } from "@/features/auth/AuthPages";
 import AccessGate from "@/features/auth/AccessGate";
 import AppShell from "@/app/AppShell";
 
@@ -38,7 +38,7 @@ function App() {
           <ClerkAuthProvider>
             <Routes>
               <Route path="/sign-in/*" element={<SignInPage />} />
-              <Route path="/sign-up/*" element={<Navigate to="/sign-in" replace />} />
+              <Route path="/sign-up/*" element={<OwnerSetupPage />} />
               <Route path="/*" element={<ProtectedWorkspace />} />
             </Routes>
           </ClerkAuthProvider>

@@ -99,7 +99,7 @@ def market_status(defn: MarketDefinition, now: datetime) -> dict:
 
     if current:
         status = current.kind
-        status_label = {"open": "Open", "break": "Lunch break"}.get(current.kind, current.label)
+        status_label = "Open" if current.kind == "open" else "Closed"
         closed_reason = None
     else:
         status, status_label = "closed", "Closed"

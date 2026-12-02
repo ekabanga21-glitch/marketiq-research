@@ -1,9 +1,20 @@
-import { SignIn } from "@clerk/react";
+import { useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { SignIn, SignUp } from "@clerk/react";
+import { API } from "@/lib/api";
 import { Lock, ShieldCheck } from "lucide-react";
 
-export function SignInPage() {
+function useOwnerSetupOpen() {
+  const [open, setOpen] = useState(null);
+  useEffect(() => {
+    fetch(`${API}/auth/registration`).then((r) => r.json()).then((d) => setOpen(!!d.owner_setup_open)).catch(() => setOpen(false));
+  }, []);
+  return open;
+}
+
+function AuthLayout({ testId, eyebrow, note, children }) {
   return (
-    <div className="flex min-h-screen bg-mq-bg text-mq-text" data-testid="sign-in-page">
+    <div className="flex min-h-screen bg-mq-bg text-mq-text" data-testid={testId}>
       <aside className="hidden w-[420px] shrink-0 flex-col justify-between border-r border-mq-line bg-mq-sidebar p-10 lg:flex">
         <div>
           <div className="flex items-center gap-2">
@@ -23,13 +34,39 @@ export function SignInPage() {
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-10">
         <div className="max-w-[400px] text-center">
-          <p className="mq-eyebrow">Owner authentication</p>
-          <p className="mt-2 text-xs text-mq-muted" data-testid="auth-owner-notice">
-            Registration is closed. Forgotten your password? Use “Forgot password” after entering your email.
-          </p>
+          <p className="mq-eyebrow">{eyebrow}</p>
+          <p className="mt-2 text-xs text-mq-muted" data-testid="auth-owner-notice">{note}</p>
         </div>
-        <SignIn routing="path" path="/sign-in" />
+        {children}
       </main>
     </div>
+  );
+}
+
+export function SignInPage() {
+  const setupOpen = useOwnerSetupOpen();
+  return (
+    <AuthLayout testId="sign-in-page" eyebrow="Owner authentication"
+      note="Registration is closed. Forgotten your password? Use “Forgot password” after entering your email.">
+      <SignIn routing="path" path="/sign-in" />
+      {setupOpen && (
+        <Link to="/sign-up" className="text-xs text-mq-accent hover:underline" data-testid="owner-setup-link">
+          First-time owner setup (owner account not created in this environment yet)
+        </Link>
+      )}
+    </AuthLayout>
+  );
+}
+
+// Available only until the owner account exists in the current environment (e.g. a fresh production deployment).
+export function OwnerSetupPage() {
+  const setupOpen = useOwnerSetupOpen();
+  if (setupOpen === null) return null;
+  if (!setupOpen) return <Navigate to="/sign-in" replace />;
+  return (
+    <AuthLayout testId="owner-setup-page" eyebrow="First-time owner setup"
+      note="Only the configured owner email can register. This page closes automatically once the owner account exists.">
+      <SignUp routing="path" path="/sign-up" signInUrl="/sign-in" />
+    </AuthLayout>
   );
 }

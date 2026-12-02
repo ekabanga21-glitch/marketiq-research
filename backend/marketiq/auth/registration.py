@@ -4,11 +4,11 @@ import os
 
 import requests
 
-from marketiq.core.config import allowed_owner_emails
+from marketiq.core.config import _email_set, allowed_owner_emails
 
 log = logging.getLogger(__name__)
 BAPI = "https://api.clerk.com/v1"
-state = {"registration": "unknown", "detail": "Not yet applied"}
+state = {"registration": "unknown", "detail": "Not yet applied", "owner_exists": None}
 
 
 def _headers() -> dict:
@@ -29,8 +29,16 @@ def close_registration() -> dict:
         r = requests.patch(f"{BAPI}/instance/restrictions", headers=_headers(),
                            json={"allowlist": True}, timeout=10)
         r.raise_for_status()
-        state.update(registration="closed", detail=f"Sign-up restricted to {len(wanted)} owner identifier(s)")
+        owners = [requests.get(f"{BAPI}/users", headers=_headers(), params={"email_address": e}, timeout=10).json() for e in _email_set("OWNER_EMAIL")]
+        state["owner_exists"] = any(owners)
+        state.update(registration="closed" if state["owner_exists"] else "owner_setup",
+                     detail="Sign-up disabled; owner account exists" if state["owner_exists"]
+                     else f"Owner account not created yet: sign-up limited to {len(wanted)} allowlisted identifier(s)")
     except requests.RequestException as exc:
         state.update(registration="error", detail="Could not apply identity-provider restriction")
         log.error("close_registration failed: %s", exc)
     return state
+
+
+def mark_owner_exists() -> None:
+    state.update(owner_exists=True, registration="closed", detail="Sign-up disabled; owner account exists")

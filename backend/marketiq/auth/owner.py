@@ -12,10 +12,12 @@ except ModuleNotFoundError:
     from clerk_auth import require_user
 
 from marketiq.audit import audit, notify
-from marketiq.core.config import allowed_owner_emails, environment
+from marketiq.auth.registration import mark_owner_exists
+from datetime import timedelta
+
+from marketiq.core.config import _email_set, allowed_owner_emails, environment
 from marketiq.core.db import db
 from marketiq.core.models import as_utc, utcnow
-from datetime import timedelta
 
 _RECHECK_MINUTES = 15  # re-verify the owner's Clerk email at least this often
 _DENY_TTL_SECONDS = 300
@@ -63,6 +65,8 @@ async def require_owner(user: dict = Depends(require_user)) -> dict:
         {"$set": {"email": match, "verified_at": utcnow()}, "$setOnInsert": {"user_id": uid, "env": env}},
         upsert=True,
     )
+    if match in _email_set("OWNER_EMAIL"):
+        mark_owner_exists()
     await audit("owner_verified", uid, {"env": env})
     if not known:
         await notify(uid, "Workspace initialized", "Owner identity verified. MarketIQ Phase 1 foundation is active.")

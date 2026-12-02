@@ -57,6 +57,9 @@ Post-test fixes: query cache cleared on sign-out, Settings saves only changed fi
 Open review items: Clerk sign-up page can create accounts (refused server-side), token revocation window (~60s Clerk token life), X-Forwarded-For rate-limit keying, own-OpenAI-key entry (Phase 3), XLSX/usage/audit exports, layout PUT serialization, duplicate provider notifications, UTC option in tz picker.
 Price history research: docs/PRICE_HISTORY_RESEARCH.md (EODHD ~$20/mo recommended, needs approval).
 
+## Phase 1 enhancements — 2026-12-02
+Market-hours strip (NYSE/LSE/TSE, exchange_calendars), registration closed (UI removed, Clerk allowlist, relay 403, owner-setup page only when owner absent in env), owner recovery script, completion report docs/PHASE1_COMPLETION_REPORT.md. EODHD deferred; comparative assessment in docs/PRICE_HISTORY_RESEARCH.md. ChatGPT integration request pending (user did not answer model/scope question).
+
 ## Backlog
 P0: Phase 1 (awaiting authorization)
 P1: Phases 2–4
