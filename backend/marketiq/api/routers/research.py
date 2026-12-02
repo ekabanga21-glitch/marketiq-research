@@ -464,7 +464,8 @@ async def portfolio_analytics(pid: str, owner: dict = Depends(require_owner)):
                           "risk": an.risk_metrics(bh["values"], bench_vals, rf_daily),
                           "method": "Price returns on dates where every position has an observation (no fill). Annualization √252 on daily returns; "
                                     "Sharpe uses the average 3-month Treasury yield over the sample /252. Not actual realized performance.",
-                          "benchmark_note": None if bench_vals else "Benchmark lacks observations on the common dates — relative metrics omitted."}
+                          "benchmark_note": None if bench_vals else "Benchmark lacks observations on the common dates — relative metrics omitted.",
+                          "data_notes": [f"{insts[k]['name']}: {n}" for k, s in series.items() for n in s.notes]}
     return _j(out)
 
 

@@ -15,8 +15,8 @@ from marketiq.audit import audit, notify
 from marketiq.auth.registration import mark_owner_exists
 from datetime import timedelta
 
-from marketiq.core.config import _email_set, allowed_owner_emails, environment
-from marketiq.core.db import db
+from marketiq.core.config import _email_set, allowed_owner_emails, environment, sandbox_test_emails
+from marketiq.core.db import owner_db as db, use_sandbox
 from marketiq.core.models import as_utc, utcnow
 
 _RECHECK_MINUTES = 15  # re-verify the owner's Clerk email at least this often
@@ -38,13 +38,20 @@ def _verified_emails(user_id: str) -> list[str]:
     ]
 
 
+def _grant(uid: str, email: str, env: str, sandbox: bool) -> dict:
+    if sandbox:
+        use_sandbox()
+    return {"user_id": uid, "email": email, "env": env, "sandbox": sandbox}
+
+
 async def require_owner(user: dict = Depends(require_user)) -> dict:
     uid, env = user["user_id"], environment()
-    allowed = allowed_owner_emails()
+    owners, sandbox = allowed_owner_emails(), sandbox_test_emails()
+    allowed = owners | sandbox
     known = await db.owner_identity.find_one({"user_id": uid, "env": env}, {"_id": 0})
     fresh = known and known.get("verified_at") and as_utc(known["verified_at"]) > utcnow() - timedelta(minutes=_RECHECK_MINUTES)
     if fresh and known["email"] in allowed:
-        return {"user_id": uid, "email": known["email"], "env": env}
+        return _grant(uid, known["email"], env, known["email"] not in owners)
 
     if _denied.get(uid, 0) > time.time():
         raise HTTPException(status_code=403, detail="This is a private workspace. Your account is not authorized.")
@@ -54,7 +61,7 @@ async def require_owner(user: dict = Depends(require_user)) -> dict:
     except requests.RequestException:
         raise HTTPException(status_code=503, detail="Identity verification is temporarily unavailable")
 
-    match = next((e for e in emails if e in allowed), None)
+    match = next((e for e in emails if e in owners), None) or next((e for e in emails if e in sandbox), None)
     if not match:
         _denied[uid] = time.time() + _DENY_TTL_SECONDS
         await audit("access_denied", uid, {"reason": "not owner"})
@@ -67,7 +74,8 @@ async def require_owner(user: dict = Depends(require_user)) -> dict:
     )
     if match in _email_set("OWNER_EMAIL"):
         mark_owner_exists()
-    await audit("owner_verified", uid, {"env": env})
+    await audit("owner_verified", uid, {"env": env, "sandbox": match not in owners})
+    grant = _grant(uid, match, env, match not in owners)
     if not known:
-        await notify(uid, "Workspace initialized", "Owner identity verified. MarketIQ Phase 1 foundation is active.")
-    return {"user_id": uid, "email": match, "env": env}
+        await notify(uid, "Workspace initialized", "Identity verified. MarketIQ workspace is active.")
+    return grant

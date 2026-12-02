@@ -29,10 +29,52 @@ def _stale_limit(inst: dict) -> int:
     return 12 if inst["id"].startswith("fx:") and inst["history"][0] == "fred" else STALE_DAYS[inst_freq(inst)]
 
 
-async def series_for(db, inst_id: str, start: str | None = None) -> list[tuple[str, float]]:
+class PriceSeries(list):
+    """[(iso_date, value)] ascending, plus data-quality notes about adjustments or withheld history."""
+
+    def __init__(self, rows=(), notes=None):
+        super().__init__(rows)
+        self.notes = notes or []
+
+
+SPLIT_PREFIXES = ("eq:", "etf:")  # instruments whose share prices can split
+POSITIVE_PREFIXES = ("eq:", "etf:", "idx:", "cry:")  # a zero/negative level is invalid for these (not for yields, spreads or oil)
+JUMP_LO, JUMP_HI = 0.55, 1.8  # one-session moves beyond these are treated as possible splits
+
+
+def clean_series(inst_id: str, rows: list[dict]) -> PriceSeries:
+    by_date = {}
+    for r in rows:
+        v = r.get("value")
+        if v is None or (inst_id.startswith(POSITIVE_PREFIXES) and v <= 0):
+            continue
+        by_date[r["date"]] = r  # one observation per date
+    obs = [by_date[d] for d in sorted(by_date)]
+    vals, notes = [r["value"] for r in obs], []
+    if inst_id.startswith(SPLIT_PREFIXES):
+        cut = 0
+        for i in range(1, len(obs)):
+            jump = obs[i]["value"] / obs[i - 1]["value"]
+            if JUMP_LO < jump < JUMP_HI:
+                continue
+            a0, a1 = obs[i - 1].get("adj_close"), obs[i].get("adj_close")
+            adj_r = a1 / a0 if a0 and a1 else None
+            if adj_r and JUMP_LO < adj_r < JUMP_HI:  # provider's adjusted close confirms a corporate action, not a price move
+                f = jump / adj_r
+                vals[:i] = [v * f for v in vals[:i]]
+                notes.append(f"Closes before {obs[i]['date']} split-adjusted by factor {f:.4f} derived from the provider's adjusted close.")
+            else:
+                cut = i
+                notes.append(f"Possible unrecorded split or extreme move on {obs[i]['date']} ({(jump - 1) * 100:+.1f}% in one session); "
+                             f"no corporate-action data, so history before that date is withheld from return calculations.")
+        obs, vals = obs[cut:], vals[cut:]
+    return PriceSeries([(r["date"], v) for r, v in zip(obs, vals)], notes)
+
+
+async def series_for(db, inst_id: str, start: str | None = None) -> PriceSeries:
     q = {"instrument_id": inst_id, **({"date": {"$gte": start}} if start else {})}
-    rows = await db.price_history.find(q, {"date": 1, "value": 1}).sort("date", 1).to_list(5000)
-    return [(r["date"], r["value"]) for r in rows]  # unadjusted closes only: consistent price returns, never mixed with adjusted values
+    rows = await db.price_history.find(q, {"date": 1, "value": 1, "adj_close": 1}).sort("date", 1).to_list(5000)
+    return clean_series(inst_id, rows)  # closes (split-adjusted only where confirmed); dividends never added: price returns
 
 
 def _status(last_date: str | None, limit: int, state: dict) -> str:
@@ -60,7 +102,7 @@ async def instrument_row(db, inst: dict, series=None) -> dict:
            "periods_available": [p for p in calc.PERIODS if calc.base_obs(series, p, freq)],
            "history_start": series[0][0] if series else None, "observations": len(series),
            "retrieved_at": as_utc(state["last_success"]).isoformat() if state.get("last_success") else None,
-           "last_error": state.get("last_error"), "provider_warning": state.get("provider_warning")}
+           "last_error": state.get("last_error"), "provider_warning": state.get("provider_warning"), "series_notes": getattr(series, "notes", [])}
     if inst.get("quote"):
         q = await db.quotes.find_one({"_id": inst["id"]})
         if q and (utcnow() - as_utc(q["retrieved_at"])).total_seconds() < 3 * 3600:
@@ -79,6 +121,7 @@ async def history(db, insts: list[dict], period: str, mode: str, start: str | No
     out, warnings = {}, []
     for inst in insts:
         s = await series_for(db, inst["id"])
+        warnings += [f"{inst['name']}: {n}" for n in s.notes]
         w = calc.window(s, period, inst_freq(inst), start, end)
         out[inst["id"]] = {"meta": describe(inst), "series": w, "available": w is not None and len(w) > 1,
                            "reason": None if w else ("Not enough stored history for this period" if s else "No stored observations")}
@@ -119,7 +162,8 @@ async def sectors(db, period: str) -> dict:
             prev_ch = calc.change([x for x in s if x[0] <= ch["base_date"]], period, "etf")
         rows.append({**describe(inst), "return_pct": ch["pct"] if ch else None, "base_date": ch["base_date"] if ch else None,
                      "excess_pp": ch["pct"] - bench["pct"] if ch and bench and ch["base_date"] == bench["base_date"] else None,
-                     "prior_return_pct": prev_ch["pct"] if prev_ch else None, "status": "eod" if s else "missing"})
+                     "prior_return_pct": prev_ch["pct"] if prev_ch else None, "status": "eod" if s else "missing",
+                     "series_notes": series[i].notes})
     ranked = sorted([r for r in rows if r["return_pct"] is not None], key=lambda r: -r["return_pct"])
     for n, r in enumerate(ranked, 1):
         r["rank"] = n

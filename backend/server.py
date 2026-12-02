@@ -5,9 +5,9 @@ from contextlib import suppress
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-from marketiq.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS
+from marketiq.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS, environment
 from marketiq.core.logging import configure_logging
-from marketiq.core.db import client, db, ensure_indexes
+from marketiq.core.db import client, db, ensure_indexes, sandbox_db
 from marketiq.core.security import RateLimitMiddleware, RegistrationBlockMiddleware, SecurityHeadersMiddleware
 from marketiq.auth.registration import keep_registration_closed
 from marketiq.migrations.runner import run_migrations
@@ -39,6 +39,9 @@ app.add_middleware(
 async def _bootstrap():
     await ensure_indexes(db)
     await run_migrations(db)
+    if environment() == "preview":
+        await ensure_indexes(sandbox_db)
+        await run_migrations(sandbox_db)
     await keep_registration_closed()
 
 

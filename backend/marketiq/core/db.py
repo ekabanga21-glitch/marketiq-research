@@ -1,5 +1,6 @@
 """MongoDB client and index registry (every filtered/sorted/unique field is indexed here)."""
 import logging
+from contextvars import ContextVar
 
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, TEXT, IndexModel
@@ -7,7 +8,31 @@ from pymongo import ASCENDING, DESCENDING, TEXT, IndexModel
 from marketiq.core.config import DB_NAME, MONGO_URL
 
 client = AsyncIOMotorClient(MONGO_URL)
-db = client[DB_NAME]
+owner_db = client[DB_NAME]
+# Preview QA identities are routed to this separate database; they can never reach owner records.
+sandbox_db = client[f"{DB_NAME}_qa_sandbox"]
+_active = ContextVar("marketiq_db", default=None)
+
+
+class _ScopedDB:
+    """Resolves to the owner database unless the current request belongs to a QA sandbox identity."""
+
+    def _target(self):
+        t = _active.get()
+        return owner_db if t is None else t
+
+    def __getattr__(self, name):
+        return getattr(self._target(), name)
+
+    def __getitem__(self, name):
+        return self._target()[name]
+
+
+db = _ScopedDB()
+
+
+def use_sandbox() -> None:
+    _active.set(sandbox_db)
 
 INDEXES: dict[str, list[IndexModel]] = {
     "schema_migrations": [IndexModel([("migration_id", ASCENDING)], name="migration_id", unique=True)],

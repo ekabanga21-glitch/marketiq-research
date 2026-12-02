@@ -8,7 +8,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
 APP_NAME = "MarketIQ"
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
 CURRENT_PHASE = 5
 
 MONGO_URL = os.environ["MONGO_URL"]
@@ -27,11 +27,12 @@ def environment() -> str:
 
 
 def allowed_owner_emails() -> set[str]:
-    # Preview-only QA identities are never honoured in the live environment.
-    emails = _email_set("OWNER_EMAIL")
-    if environment() == "preview":
-        emails |= _email_set("PREVIEW_TEST_EMAILS")
-    return emails
+    return _email_set("OWNER_EMAIL")
+
+
+def sandbox_test_emails() -> set[str]:
+    # Preview-only QA identities: authenticated, but confined to the isolated sandbox database. Never honoured live.
+    return _email_set("PREVIEW_TEST_EMAILS") - _email_set("OWNER_EMAIL") if environment() == "preview" else set()
 
 
 def env_configured(name: str | None) -> bool:

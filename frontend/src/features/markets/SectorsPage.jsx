@@ -59,6 +59,7 @@ export default function SectorsPage() {
   return (
     <div className="space-y-3" data-testid="sectors-view">
       <PageHead eyebrow="Markets · Sector intelligence" title="Sectors" note={data?.method}><CollectButton jobs={["history"]} /></PageHead>
+      {rows.flatMap((r) => (r.series_notes || []).map((n) => <p key={r.id + n} className="text-[11px] text-mq-warn" data-testid="sector-data-note">{r.name}: {n}</p>))}
       <Tabs tabs={PERIODS} value={period} onChange={setPeriod} testId="sectors-period" />
       {isLoading && <Skeleton className="h-64" />}
       {data && !rows.length && <p className="mq-panel p-4 text-xs text-mq-muted">{data.note || "No sector data collected yet."}</p>}

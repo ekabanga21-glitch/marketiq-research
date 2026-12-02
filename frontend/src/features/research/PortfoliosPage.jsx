@@ -51,6 +51,7 @@ function Analytics({ id }) {
           <LineSeries data={perf.dates.map((d, i) => ({ date: d, Portfolio: perf.values[i] / perf.values[0] * 100, ...(perf.benchmark_values ? { Benchmark: perf.benchmark_values[i] / perf.benchmark_values[0] * 100 } : {}) }))} keys={perf.benchmark_values ? ["Portfolio", "Benchmark"] : ["Portfolio"]} height={200} />
           <p className="mq-num">Return {n(perf.risk.cumulative_return_pct)}% · vol {n(perf.risk.annualized_volatility_pct)}% · max DD {n(perf.risk.max_drawdown_pct)}% · Sharpe {n(perf.risk.sharpe)} · beta {n(perf.risk.beta)} · corr {n(perf.risk.correlation)} · TE {n(perf.risk.tracking_error_pct)}% · IR {n(perf.risk.information_ratio)} · {perf.risk.observations} obs</p>
           <p className="text-[10px] text-mq-muted">{perf.method} {perf.benchmark_note || ""}</p>
+          {perf.data_notes?.map((n) => <p key={n} className="text-[11px] text-mq-warn" data-testid="portfolio-data-note">{n}</p>)}
         </div>
       ) : <p className="text-mq-warn" data-testid="portfolio-perf-unavailable">Performance: {data.performance_reason}</p>}
       <div className="flex flex-wrap items-center gap-2" data-testid="portfolio-scenario">

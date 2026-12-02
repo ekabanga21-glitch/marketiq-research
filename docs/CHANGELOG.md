@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — Phase 5.1 corrective release (2026-12-02)
+- Security: preview QA identity no longer treated as owner; confined to an isolated sandbox database (preview only, rejected live).
+- Returns: shared price-series reader now sorts, de-duplicates, drops invalid price levels, split-adjusts only when the provider's adjusted close confirms a corporate action, and otherwise withholds history before an unconfirmed split-like jump with an explicit note.
+- See docs/PHASE5_1_CORRECTION_REPORT.md.
+
 ## 0.5.0 — Phase 5: Asset research & portfolio intelligence (2026-12-02)
 - Asset Explorer with cached SEC/Finnhub US directory, explicit per-asset loads, comparison (up to 4), bond calculator.
 - SEC EDGAR XBRL statements (annual/quarterly, restatement-aware, missing ≠ zero), ratios with NM/N/A rules, simplified valuation, filings.
