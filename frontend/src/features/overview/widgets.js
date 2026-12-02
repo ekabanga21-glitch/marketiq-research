@@ -1,0 +1,18 @@
+export const WIDGETS = {
+  global_indices: { title: "Global Equity Indices", phase: 4, wide: true, source: "Finnhub · Alpha Vantage",
+    note: "Index levels unavailable on free tiers will be represented by ETFs and labelled as proxies.", proxy: { target: "S&P 500", instrument: "SPY" } },
+  treasury_yields: { title: "Treasury Yields", phase: 4, source: "FRED · US Treasury", note: "Par yield curve and benchmark tenors, end-of-day." },
+  commodities: { title: "Major Commodities", phase: 4, source: "Alpha Vantage · FRED",
+    note: "Where spot or futures prices are unavailable, commodity ETFs will be labelled as proxies.", proxy: { target: "Gold", instrument: "GLD" } },
+  currencies: { title: "Major Currencies", phase: 4, source: "Alpha Vantage", note: "Major pairs and US Dollar Index (proxy if DXY is unavailable)." },
+  volatility: { title: "Volatility Indicators", phase: 4, source: "FRED · Finnhub", note: "VIX and related measures, subject to provider coverage." },
+  sector_performance: { title: "Sector Performance", phase: 4, wide: true, source: "Finnhub",
+    note: "GICS sector performance via sector ETFs, each labelled as a proxy for its sector.", proxy: { target: "Information Technology sector", instrument: "XLK" } },
+  market_charts: { title: "Market Performance Charts", phase: 4, wide: true, source: "Historical price provider (selection pending)", note: "Requires a licensed historical price source — see Data Sources." },
+  economic_releases: { title: "Important Economic Releases", phase: 4, source: "FRED · BLS · BEA", note: "Actual, previous and consensus where available; observation vs publication dates." },
+  top_stories: { title: "Top Market-Moving Stories", phase: 2, wide: true, source: "Finnhub news", note: "Grouped news events; AI impact assessment arrives in Phase 3." },
+  watchlist_developments: { title: "Watchlist Developments", phase: 5, source: "Internal", note: "News and catalysts for your watchlist assets." },
+  daily_briefing: { title: "Daily Intelligence Briefing", phase: 7, wide: true, source: "MarketIQ briefings", note: "Generated only when sufficient underlying data exists." },
+  upcoming_catalysts: { title: "Upcoming Market Catalysts", phase: 4, source: "Finnhub calendars · FRED", note: "Earnings, central bank meetings and scheduled releases in your time zone." },
+  system_status: { title: "System Status", phase: 1, wide: true, source: "MarketIQ backend", live: true },
+};

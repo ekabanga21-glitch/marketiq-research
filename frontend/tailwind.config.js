@@ -1,4 +1,7 @@
 /** @type {import('tailwindcss').Config} */
+const mqColor = (name) => ({ opacityValue }) =>
+  opacityValue === undefined ? `var(${name})` : `color-mix(in srgb, var(${name}) calc(${opacityValue} * 100%), transparent)`;
+
 module.exports = {
     // `overline` is a Tailwind utility; without this an app's own eyebrow-label class draws a line above the text.
     blocklist: ["overline"],
@@ -15,6 +18,21 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        mq: {
+          bg: mqColor('--mq-bg'),
+          sidebar: mqColor('--mq-sidebar'),
+          card: mqColor('--mq-card'),
+          line: mqColor('--mq-border'),
+          accent: mqColor('--mq-accent'),
+          text: mqColor('--mq-text'),
+          muted: mqColor('--mq-muted'),
+          pos: mqColor('--mq-pos'),
+          neg: mqColor('--mq-neg'),
+          warn: mqColor('--mq-warn'),
+          input: mqColor('--mq-input'),
+          hover: mqColor('--mq-hover'),
+          chip: mqColor('--mq-chip')
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

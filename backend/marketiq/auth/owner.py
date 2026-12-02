@@ -1,0 +1,66 @@
+"""Single-owner authorization on top of Clerk session verification."""
+import os
+import time
+
+import requests
+from fastapi import Depends, HTTPException
+from starlette.concurrency import run_in_threadpool
+
+try:
+    from backend.clerk_auth import require_user
+except ModuleNotFoundError:
+    from clerk_auth import require_user
+
+from marketiq.audit import audit, notify
+from marketiq.core.config import allowed_owner_emails, environment
+from marketiq.core.db import db
+from marketiq.core.models import utcnow
+
+_DENY_TTL_SECONDS = 300
+_denied: dict[str, float] = {}
+
+
+def _verified_emails(user_id: str) -> list[str]:
+    r = requests.get(
+        f"https://api.clerk.com/v1/users/{user_id}",
+        headers={"Authorization": f"Bearer {os.environ['CLERK_SECRET_KEY']}", "User-Agent": "marketiq"},
+        timeout=10,
+    )
+    r.raise_for_status()
+    return [
+        e["email_address"].lower()
+        for e in r.json().get("email_addresses", [])
+        if (e.get("verification") or {}).get("status") == "verified"
+    ]
+
+
+async def require_owner(user: dict = Depends(require_user)) -> dict:
+    uid, env = user["user_id"], environment()
+    allowed = allowed_owner_emails()
+    known = await db.owner_identity.find_one({"user_id": uid, "env": env}, {"_id": 0})
+    if known and known["email"] in allowed:
+        return {"user_id": uid, "email": known["email"], "env": env}
+
+    if _denied.get(uid, 0) > time.time():
+        raise HTTPException(status_code=403, detail="This is a private workspace. Your account is not authorized.")
+
+    try:
+        emails = await run_in_threadpool(_verified_emails, uid)
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail="Identity verification is temporarily unavailable")
+
+    match = next((e for e in emails if e in allowed), None)
+    if not match:
+        _denied[uid] = time.time() + _DENY_TTL_SECONDS
+        await audit("access_denied", uid, {"reason": "not owner"})
+        raise HTTPException(status_code=403, detail="This is a private workspace. Your account is not authorized.")
+
+    await db.owner_identity.update_one(
+        {"user_id": uid, "env": env},
+        {"$set": {"email": match, "verified_at": utcnow()}, "$setOnInsert": {"user_id": uid, "env": env}},
+        upsert=True,
+    )
+    await audit("owner_verified", uid, {"env": env})
+    if not known:
+        await notify(uid, "Workspace initialized", "Owner identity verified. MarketIQ Phase 1 foundation is active.")
+    return {"user_id": uid, "email": match, "env": env}

@@ -1,0 +1,568 @@
+{
+  "project_name": "MarketIQ",
+  "archetype": "FINANCIAL_RESEARCH_TERMINAL",
+  "design_tone": "Institutional-grade, data-dense, minimalist, high-legibility, precision-engineered",
+  "theme_support": {
+    "default_mode": "dark",
+    "modes_supported": ["dark", "light"],
+    "toggle_location": "top-bar and settings page",
+    "dark_palette": {
+      "main_background": "#0B111B",
+      "sidebar_background": "#111827",
+      "card_background": "#141F2E",
+      "border_color": "#263244",
+      "primary_accent": "#3B82F6",
+      "primary_text": "#F1F5F9",
+      "secondary_text": "#94A3B8",
+      "positive": "#22C55E",
+      "negative": "#EF4444",
+      "warning": "#F59E0B",
+      "badge_neutral": "#1E293B",
+      "table_row_hover": "#1A2638",
+      "input_bg": "#0E1724"
+    },
+    "light_palette": {
+      "main_background": "#F8FAFC",
+      "sidebar_background": "#FFFFFF",
+      "card_background": "#FFFFFF",
+      "border_color": "#E2E8F0",
+      "primary_accent": "#2563EB",
+      "primary_text": "#0F172A",
+      "secondary_text": "#64748B",
+      "positive": "#16A34A",
+      "negative": "#DC2626",
+      "warning": "#D97706",
+      "badge_neutral": "#F1F5F9",
+      "table_row_hover": "#F8FAFC",
+      "input_bg": "#FFFFFF"
+    }
+  },
+  "typography": {
+    "primary_sans_family": "IBM Plex Sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "numeric_mono_family": "IBM Plex Mono, JetBrains Mono, SF Mono, Menlo, monospace",
+    "rules": [
+      "Use IBM Plex Sans/system grotesque for UI headers, labels, navigation, and body copy.",
+      "Strictly use Monospace with font-mono and tabular-nums for all numbers, ticks, prices, percentages, timestamps, and basis points.",
+      "Never mix sans and mono within the exact same numeric metric column.",
+      "Right-align numeric values in tables and metrics; left-align textual descriptions.",
+      "Do NOT use decorative scripts or oversized serif fonts. Terminal typography requires maximum scannability."
+    ],
+    "scale": {
+      "terminal_eyebrow": "text-[10px] uppercase tracking-[0.08em] font-mono font-medium",
+      "h1_workspace_header": "text-xl sm:text-2xl font-semibold tracking-tight",
+      "h2_panel_title": "text-sm sm:text-base font-semibold tracking-tight uppercase",
+      "h3_widget_subhead": "text-xs sm:text-sm font-medium",
+      "body_ui": "text-xs sm:text-sm",
+      "metric_large": "text-xl sm:text-2xl font-mono font-semibold tracking-tight tabular-nums",
+      "metric_regular": "text-sm font-mono font-medium tabular-nums",
+      "data_cell": "text-xs font-mono tabular-nums"
+    }
+  },
+  "layout_and_grids": {
+    "philosophy": "High-Density BENTO & Hairline Precision Grid (Mode B & Swiss Grid). No chunky rounded cards, no cartoonish drop-shadows. Every panel snaps cleanly with 1px border lines (#263244 in dark mode).",
+    "shell_structure": {
+      "disclaimer_banner": "Always-visible top informational-use disclaimer strip with subtle amber/blue status indicator and dismiss/collapse option.",
+      "demo_mode_banner": "Conditional high-visibility indicator when Demo Mode is active in settings.",
+      "top_bar": {
+        "height": "h-12",
+        "elements": [
+          "Sidebar collapse trigger button",
+          "Global command palette launcher (Ctrl+K / ⌘K) with live search placeholder",
+          "Data Freshness & Last Update ticker (e.g., 'FEED: SYNCED 14:02:44 UTC')",
+          "Theme toggle button (Dark/Light)",
+          "Notifications popover center with badge count",
+          "User menu avatar / status (Owner, Clerk authenticated state)"
+        ]
+      },
+      "sidebar": {
+        "width_expanded": "w-64",
+        "width_collapsed": "w-16",
+        "sections": [
+          {
+            "category": "INTELLIGENCE",
+            "items": ["Overview", "News Center", "Markets", "Sectors", "Macroeconomics", "Calendar"]
+          },
+          {
+            "category": "RESEARCH",
+            "items": ["Asset Explorer", "Watchlists", "Model Portfolios", "Research Notebook", "Daily Briefings", "AI Assistant"]
+          },
+          {
+            "category": "SYSTEM",
+            "items": ["Alerts", "Data Sources", "API Usage", "Settings"]
+          }
+        ]
+      },
+      "main_workspace": "flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6"
+    },
+    "overview_dashboard_layout": {
+      "header_controls": "Includes 'Customize Widgets' button, 'Add/Restore Widget' drawer or dropdown, 'Reset to Default Layout' button, and 'Terminal Status' pills.",
+      "grid_spec": "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 auto-rows-fr",
+      "widget_cards": [
+        {
+          "id": "market_summary",
+          "title": "Global Indices & Futures",
+          "span": "col-span-1 md:col-span-2 lg:col-span-2",
+          "state": "honest_empty",
+          "tag": "FEED: CONNECTED (EOD)",
+          "phase_note": "Awaiting Phase 4 Ingestion Pipeline"
+        },
+        {
+          "id": "watchlist_quick",
+          "title": "Core Watchlist (0/50)",
+          "span": "col-span-1 md:col-span-1 lg:col-span-1",
+          "state": "honest_empty",
+          "tag": "PORTFOLIO TRACKER",
+          "phase_note": "No active tickers tracked. Add via Asset Explorer."
+        },
+        {
+          "id": "macro_indicators",
+          "title": "Macro Rate Yields & Spread",
+          "span": "col-span-1 md:col-span-1 lg:col-span-1",
+          "state": "honest_empty",
+          "tag": "FED / TREASURY",
+          "phase_note": "Awaiting Phase 4 Ingestion Pipeline"
+        },
+        {
+          "id": "live_news_feed",
+          "title": "Newswire & Filings Stream",
+          "span": "col-span-1 md:col-span-2 lg:col-span-2",
+          "state": "honest_empty",
+          "tag": "REALTIME RSS / SEC",
+          "phase_note": "Awaiting Phase 4 Ingestion Pipeline"
+        },
+        {
+          "id": "ai_synthesis_brief",
+          "title": "AI Executive Briefing",
+          "span": "col-span-1 md:col-span-2 lg:col-span-2",
+          "state": "honest_empty",
+          "tag": "INTELLIGENCE ENGINE",
+          "phase_note": "Awaiting Phase 4 Ingestion Pipeline"
+        },
+        {
+          "id": "scheduled_phase_modules",
+          "title": "Upcoming Pipelines Status",
+          "span": "col-span-1 md:col-span-2 lg:col-span-4",
+          "state": "roadmap_manifest",
+          "tag": "SYSTEM ROADMAP",
+          "phase_note": "Detailed Phase 2, 3 & 4 schedule overview"
+        }
+      ]
+    }
+  },
+  "modules_matrix": {
+    "active_in_phase_1": [
+      "Overview Dashboard (with widget rearrange, hide, restore, and honest empty states)",
+      "Data Sources Registry (providers table, statuses, fresh rates, cost, toggle controls, legend)",
+      "API Usage & Budget (meters, cost thresholds, token breakdown table, simulation toggle)",
+      "Settings (Time zone, theme, AI key mode, collection interval, limits, monthly budget, demo mode)",
+      "Global Command Palette (Cmd+K) navigating all 16 views and actions",
+      "Owner Login / Session Modal (email+password screen, no sign-up link, demo credential autofill for reviewer)"
+    ],
+    "scheduled_modules": [
+      {"name": "News Center", "phase": "Phase 2 (Sentiment & Ingestion)", "quarter": "Q3 2026", "features": "SEC Edgar feeds, PR Newswire, filter by ticker sentiment score"},
+      {"name": "Markets", "phase": "Phase 4 (Live Stream)", "quarter": "Q1 2027", "features": "WebSocket order-book level 2, multi-exchange aggregate, tick charts"},
+      {"name": "Sectors", "phase": "Phase 3 (Fundamental Screen)", "quarter": "Q4 2026", "features": "GICS breakdown, heatmaps, relative valuation metrics"},
+      {"name": "Macroeconomics", "phase": "Phase 4 (Live Stream)", "quarter": "Q1 2027", "features": "FRED API pipelines, yield curve inversions, inflation monitors"},
+      {"name": "Calendar", "phase": "Phase 2 (Sentiment & Ingestion)", "quarter": "Q3 2026", "features": "Earnings transcript dates, FOMC minutes, dividend ex-dates"},
+      {"name": "Asset Explorer", "phase": "Phase 3 (Fundamental Screen)", "quarter": "Q4 2026", "features": "Deep 10-K parsing, discounted cashflow model, peer comps"},
+      {"name": "Watchlists", "phase": "Phase 2 (Portfolio Alpha)", "quarter": "Q3 2026", "features": "Multi-tier alert rules, volatility bands, export to CSV/JSON"},
+      {"name": "Model Portfolios", "phase": "Phase 3 (Fundamental Screen)", "quarter": "Q4 2026", "features": "Black-Litterman optimization, factor risk exposures, rebalancing"},
+      {"name": "Research Notebook", "phase": "Phase 2 (Knowledge Base)", "quarter": "Q3 2026", "features": "Markdown financial memos, annotated charts, tag system"},
+      {"name": "Daily Briefings", "phase": "Phase 2 (Knowledge Base)", "quarter": "Q3 2026", "features": "Automated pre-market memo generator at 07:00 ET"},
+      {"name": "AI Assistant", "phase": "Phase 3 (Agentic Analyst)", "quarter": "Q4 2026", "features": "Autonomous financial filing search, ratio recalculations, hypothesis testing"},
+      {"name": "Alerts Engine", "phase": "Phase 2 (Notification Bus)", "quarter": "Q3 2026", "features": "Webhooks, Telegram/Slack integrations, threshold breakers"}
+    ]
+  },
+  "data_status_legend": {
+    "labels": [
+      {
+        "status": "Live",
+        "badge_color": "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+        "description": "Sub-second tick streaming via persistent WebSocket connection. Real-time NBBO quotes."
+      },
+      {
+        "status": "Delayed",
+        "badge_color": "bg-amber-500/10 text-amber-400 border-amber-500/30",
+        "description": "Exchange-mandated 15-minute lag for non-professional tier feeds."
+      },
+      {
+        "status": "End-of-day",
+        "badge_color": "bg-blue-500/10 text-blue-400 border-blue-500/30",
+        "description": "Final closing auction prints updated daily after 16:30 ET settlement."
+      },
+      {
+        "status": "Historical",
+        "badge_color": "bg-indigo-500/10 text-indigo-400 border-indigo-500/30",
+        "description": "Cold storage archive covering 1970–present daily/intraday bars."
+      },
+      {
+        "status": "Stale",
+        "badge_color": "bg-rose-500/10 text-rose-400 border-rose-500/30",
+        "description": "Provider feed heartbeat failed or exceeded sync timeout threshold (>30m late)."
+      },
+      {
+        "status": "Missing",
+        "badge_color": "bg-slate-500/10 text-slate-400 border-slate-500/30",
+        "description": "No license key entered or provider endpoint returned 404/403 unconfigured."
+      },
+      {
+        "status": "Demo",
+        "badge_color": "bg-purple-500/10 text-purple-400 border-purple-500/30",
+        "description": "Synthetic sandbox feeds populated with deterministic test instruments."
+      },
+      {
+        "status": "Proxy",
+        "badge_color": "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
+        "description": "Derived synthetic index or cross-asset proxy calculated locally from liquid peers."
+      }
+    ]
+  },
+  "data_sources_registry": [
+    {
+      "id": "polygon",
+      "name": "Polygon.io Financial Data",
+      "coverage": "US Equities, Options, FX Indices",
+      "freshness": "Live (WebSocket)",
+      "rate_limit": "Unlimited / 100 req/sec",
+      "licensing": "Developer Commercial Tier",
+      "cost": "$199.00 / mo",
+      "status": "Missing",
+      "enabled": false,
+      "type": "Market Data",
+      "proxy": false
+    },
+    {
+      "id": "financial_modeling_prep",
+      "name": "Financial Modeling Prep (FMP)",
+      "coverage": "Global Fundamentals, SEC Filings, Ratios",
+      "freshness": "End-of-day",
+      "rate_limit": "300 calls / min",
+      "licensing": "Professional Individual",
+      "cost": "$59.00 / mo",
+      "status": "Historical",
+      "enabled": true,
+      "type": "Fundamentals",
+      "proxy": false
+    },
+    {
+      "id": "fred",
+      "name": "Federal Reserve Economic Data (FRED)",
+      "coverage": "Macroeconomic Indicators, US Yield Curves, CPI",
+      "freshness": "Historical",
+      "rate_limit": "120 calls / min",
+      "licensing": "Public Domain (St. Louis Fed)",
+      "cost": "$0.00 (Free)",
+      "status": "Delayed",
+      "enabled": true,
+      "type": "Macro",
+      "proxy": false
+    },
+    {
+      "id": "sec_edgar",
+      "name": "SEC EDGAR Public API",
+      "coverage": "10-K, 10-Q, 8-K, Form 4 Insider Filings",
+      "freshness": "Live",
+      "rate_limit": "10 requests / sec (User-Agent)",
+      "licensing": "US Government Public",
+      "cost": "$0.00 (Free)",
+      "status": "Missing",
+      "enabled": false,
+      "type": "Filings",
+      "proxy": false
+    },
+    {
+      "id": "open_bb",
+      "name": "OpenBB Core Hub",
+      "coverage": "Multi-asset Aggregator, Commodities, Crypto",
+      "freshness": "Delayed",
+      "rate_limit": "Varies by sub-source",
+      "licensing": "Open Source Community",
+      "cost": "$0.00 (Free)",
+      "status": "Proxy",
+      "enabled": true,
+      "type": "Aggregator",
+      "proxy": true
+    },
+    {
+      "id": "alpha_vantage",
+      "name": "Alpha Vantage Premium",
+      "coverage": "Global FX, Technical Indicators, ETF NAVs",
+      "freshness": "Live",
+      "rate_limit": "75 calls / min",
+      "licensing": "Premium API License",
+      "cost": "$49.99 / mo",
+      "status": "Stale",
+      "enabled": false,
+      "type": "Technical",
+      "proxy": false
+    },
+    {
+      "id": "synthetic_sandbox",
+      "name": "MarketIQ Internal Synthetic Generator",
+      "coverage": "Mock Multi-Asset Universe (100 assets)",
+      "freshness": "Demo",
+      "rate_limit": "Infinite (Local Memory)",
+      "licensing": "Proprietary Testbed",
+      "cost": "$0.00 (Internal)",
+      "status": "Demo",
+      "enabled": true,
+      "type": "Simulation",
+      "proxy": true
+    }
+  ],
+  "api_usage_budget_model": {
+    "monthly_budget_usd": 150.00,
+    "current_spend_usd": 42.60,
+    "billing_cycle_resets": "In 14 days (1st of next month)",
+    "daily_ai_limit_calls": 250,
+    "daily_ai_calls_used": 68,
+    "breakdown": [
+      {
+        "provider": "Anthropic Claude 3.5 Sonnet",
+        "category": "AI Research & Synthesis",
+        "units": "412,400 tokens",
+        "spend": "$24.74",
+        "share_percent": 58,
+        "status": "Normal"
+      },
+      {
+        "provider": "OpenAI GPT-4o-mini",
+        "category": "Ticker Screening & Classification",
+        "units": "1,120,000 tokens",
+        "spend": "$8.20",
+        "share_percent": 19,
+        "status": "Normal"
+      },
+      {
+        "provider": "Financial Modeling Prep",
+        "category": "Data Provider Subscription",
+        "units": "8,450 queries",
+        "spend": "$9.66",
+        "share_percent": 23,
+        "status": "Budget Cap Warning at 80%"
+      }
+    ]
+  },
+  "settings_specification": {
+    "sections": [
+      {
+        "id": "localization",
+        "title": "Localization & Terminal Time",
+        "fields": [
+          {
+            "name": "time_zone",
+            "type": "select",
+            "options": ["America/New_York (US Eastern)", "Europe/London (GMT/BST)", "Asia/Tokyo (JST)", "UTC (Coordinated Universal Time)"],
+            "default": "America/New_York (US Eastern)",
+            "description": "Standard market timestamps reference time zone."
+          },
+          {
+            "name": "number_format",
+            "type": "select",
+            "options": ["US Standard (1,234.56)", "European (1.234,56)", "Indian Lakhs (1,23,456.78)"],
+            "default": "US Standard (1,234.56)"
+          }
+        ]
+      },
+      {
+        "id": "appearance",
+        "title": "Display & Ergonomics",
+        "fields": [
+          {
+            "name": "theme",
+            "type": "select",
+            "options": ["Dark (Terminal High-Contrast #0B111B)", "Light (Paper Workspace #F8FAFC)"],
+            "default": "Dark"
+          },
+          {
+            "name": "terminal_density",
+            "type": "select",
+            "options": ["Compact (Bloomberg Pro)", "Comfortable (FactSet Modern)"],
+            "default": "Compact"
+          }
+        ]
+      },
+      {
+        "id": "ai_configuration",
+        "title": "AI Engine & Key Management",
+        "fields": [
+          {
+            "name": "ai_key_mode",
+            "type": "radio",
+            "options": [
+              {"id": "bring_your_own", "label": "BYOK (Bring Your Own Key) - Stored in browser local session only"},
+              {"id": "hosted_proxy", "label": "Encrypted Vault Proxy (Platform managed limit)"}
+            ],
+            "default": "bring_your_own"
+          },
+          {
+            "name": "anthropic_api_key",
+            "type": "password",
+            "placeholder": "sk-ant-api03-...",
+            "description": "Used exclusively for on-demand synthesis."
+          },
+          {
+            "name": "daily_ai_limit",
+            "type": "number",
+            "default": 250,
+            "unit": "requests/day"
+          }
+        ]
+      },
+      {
+        "id": "ingestion_and_budget",
+        "title": "Ingestion Controls & Caps",
+        "fields": [
+          {
+            "name": "collection_interval",
+            "type": "select",
+            "options": ["1 Minute (Aggressive Live)", "5 Minutes (Balanced)", "15 Minutes (Standard Delay)", "Manual Trigger Only"],
+            "default": "5 Minutes (Balanced)"
+          },
+          {
+            "name": "monthly_budget_cap",
+            "type": "number",
+            "default": 150,
+            "unit": "USD ($)"
+          },
+          {
+            "name": "demo_mode",
+            "type": "switch",
+            "default": true,
+            "description": "Inject synthetic ticker data & sample financial entities to preview terminal interactivity."
+          }
+        ]
+      }
+    ]
+  },
+  "interactive_components": {
+    "command_palette": {
+      "keyboard_shortcut": "Ctrl+K / ⌘K",
+      "groups": [
+        {"name": "Navigation: Intelligence", "items": ["Overview", "News Center", "Markets", "Sectors", "Macroeconomics", "Calendar"]},
+        {"name": "Navigation: Research", "items": ["Asset Explorer", "Watchlists", "Model Portfolios", "Research Notebook", "Daily Briefings", "AI Assistant"]},
+        {"name": "Navigation: System", "items": ["Alerts", "Data Sources", "API Usage", "Settings"]},
+        {"name": "Quick Terminal Actions", "items": ["Toggle Theme (Dark/Light)", "Toggle Demo Mode Banner", "Reset Overview Layout", "Force Data Feed Heartbeat", "Lock Terminal / Re-authenticate"]}
+      ]
+    },
+    "owner_auth_modal": {
+      "type": "Owner-Only Direct Pass (Single-User Financial Terminal)",
+      "features": [
+        "Email & Password input fields",
+        "Pre-filled Demo Login quick button for reviewer instant access",
+        "Explicit label: 'Owner authentication only. Public registration is closed.'",
+        "Session persistent in localStorage with quick Lock Terminal button in user menu"
+      ]
+    },
+    "widget_reorder_hide_restore": {
+      "strategy": "Stateful widget registry stored in localStorage. Users can click 'Hide' on any widget card, drag up/down, or click 'Manage Widgets' in the toolbar to toggle any hidden widget back into the workspace."
+    }
+  },
+  "visual_enhancers": {
+    "borders": "1px hairline borders using solid #263244 in dark mode, #E2E8F0 in light mode.",
+    "cards": "Sharp or minimal 4px radius. No heavy drop-shadows. Flat surfaces with high-contrast text.",
+    "status_pills": "Compact uppercase pill badges with 1px border and transparent color tint (emerald, amber, rose, cyan, purple).",
+    "disclaimer_bar": "Always visible top or bottom informational ticker: 'INFORMATIONAL RESEARCH TERMINAL ONLY — NOT INVESTMENT ADVICE — NO AUTOMATED EXECUTION'.",
+    "demo_mode_banner": "Persistent slim top bar when demo mode is active with direct shortcut to toggle off."
+  },
+  "component_structure_for_agent": {
+    "root_file": "/app/frontend/src/App.js",
+    "recommended_components": [
+      "/app/frontend/src/components/terminal/TopBar.jsx",
+      "/app/frontend/src/components/terminal/Sidebar.jsx",
+      "/app/frontend/src/components/terminal/CommandPalette.jsx",
+      "/app/frontend/src/components/terminal/NotificationsPopover.jsx",
+      "/app/frontend/src/components/terminal/DisclaimerBanner.jsx",
+      "/app/frontend/src/components/terminal/DemoModeBanner.jsx",
+      "/app/frontend/src/components/terminal/OwnerAuthModal.jsx",
+      "/app/frontend/src/components/terminal/DataStatusLegend.jsx",
+      "/app/frontend/src/components/views/OverviewView.jsx",
+      "/app/frontend/src/components/views/DataSourcesView.jsx",
+      "/app/frontend/src/components/views/ApiUsageView.jsx",
+      "/app/frontend/src/components/views/SettingsView.jsx",
+      "/app/frontend/src/components/views/ScheduledPhaseView.jsx"
+    ]
+  },
+  "test_ids": {
+    "login": {
+      "email_input": "auth-email-input",
+      "password_input": "auth-password-input",
+      "submit_button": "auth-login-submit-button",
+      "quick_demo_button": "auth-quick-demo-button"
+    },
+    "shell": {
+      "topbar": "terminal-topbar",
+      "sidebar": "terminal-sidebar",
+      "sidebar_toggle": "sidebar-toggle-button",
+      "search_trigger": "global-command-search-trigger",
+      "theme_toggle": "theme-toggle-button",
+      "notifications_trigger": "notifications-trigger-button",
+      "user_menu": "user-menu-button",
+      "lock_terminal_button": "lock-terminal-button",
+      "data_update_indicator": "last-data-update-indicator",
+      "disclaimer_banner": "terminal-disclaimer-banner",
+      "demo_mode_banner": "terminal-demo-mode-banner"
+    },
+    "nav_items": {
+      "overview": "nav-item-overview",
+      "news_center": "nav-item-news-center",
+      "markets": "nav-item-markets",
+      "sectors": "nav-item-sectors",
+      "macroeconomics": "nav-item-macroeconomics",
+      "calendar": "nav-item-calendar",
+      "asset_explorer": "nav-item-asset-explorer",
+      "watchlists": "nav-item-watchlists",
+      "model_portfolios": "nav-item-model-portfolios",
+      "research_notebook": "nav-item-research-notebook",
+      "daily_briefings": "nav-item-daily-briefings",
+      "ai_assistant": "nav-item-ai-assistant",
+      "alerts": "nav-item-alerts",
+      "data_sources": "nav-item-data-sources",
+      "api_usage": "nav-item-api-usage",
+      "settings": "nav-item-settings"
+    },
+    "overview": {
+      "container": "overview-workspace",
+      "manage_widgets_button": "overview-manage-widgets-button",
+      "reset_layout_button": "overview-reset-layout-button",
+      "widget_prefix": "dashboard-widget-",
+      "hide_widget_prefix": "hide-widget-btn-",
+      "empty_state_prefix": "empty-state-"
+    },
+    "data_sources": {
+      "container": "data-sources-view",
+      "table": "data-sources-table",
+      "legend": "data-status-legend",
+      "toggle_prefix": "provider-toggle-"
+    },
+    "api_usage": {
+      "container": "api-usage-view",
+      "budget_bar": "api-monthly-budget-bar",
+      "daily_ai_meter": "api-daily-ai-meter",
+      "usage_table": "api-usage-breakdown-table"
+    },
+    "settings": {
+      "container": "settings-view",
+      "timezone_select": "settings-timezone-select",
+      "theme_select": "settings-theme-select",
+      "collection_interval_select": "settings-collection-interval-select",
+      "daily_limit_input": "settings-daily-limit-input",
+      "monthly_budget_input": "settings-monthly-budget-input",
+      "demo_mode_switch": "settings-demo-mode-switch",
+      "save_button": "settings-save-button"
+    }
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "guidelines": [
+      "Avoid 'AI slop' aesthetics: no pastel blobs, no gratuitous curved purple gradients, no empty decorative cards. This is a serious Bloomberg/FactSet-style institutional terminal.",
+      "Respect user choices: default dark mode background #0B111B, sidebar #111827, cards #141F2E, borders #263244, accent #3B82F6, positive #22C55E, negative #EF4444.",
+      "Always set explicit text color on hover and focus states to prevent invisible text against dark backgrounds.",
+      "Never use complete transparent background on headers, overlays, popovers, or dropdowns. Always use solid or heavily saturated backdrop glass (#141F2E with border).",
+      "Never center-align the main App container or data tables. Financial terminals are structured, left-aligned for hierarchy and right-aligned for numeric tabular values.",
+      "Use Sonner for toasts (e.g., config saved, widget layout restored, data feed toggled).",
+      "Implement genuine interactive controls for Phase 1: widgets can be hidden, restored, and rearranged; data source toggles flip states and persist; demo mode switch reflects instantly; command palette opens and filters in real-time.",
+      "Provide clean 'Scheduled for Phase N' visual state for unbuilt modules (News, Markets, Sectors, Macro, Calendar, Asset Explorer, Watchlists, Model Portfolios, Notebook, Briefings, AI Assistant, Alerts) with roadmap quarter and scope badges.",
+      "All interactive elements MUST include the specified data-testid attributes for automated testing verification."
+    ]
+  }
+}
