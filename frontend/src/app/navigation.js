@@ -3,7 +3,7 @@ import {
   Search, ListChecks, Sparkles, Network, Briefcase, NotebookPen, FileText, Bot, BellRing, Database, Gauge, Settings,
 } from "lucide-react";
 
-export const CURRENT_PHASE = 6;
+export const CURRENT_PHASE = 7;
 
 export const NAV_SECTIONS = [
   {
@@ -37,8 +37,8 @@ export const NAV_SECTIONS = [
         scope: ["Research projects, theses, evidence library and outputs", "Corporate filings reader (from projects and Asset Explorer)", "Facts, assumptions and AI drafts kept separate"] },
       { key: "supply-chains", label: "Supply Chains", path: "/supply-chains", icon: Network, phase: 6,
         scope: ["Upstream suppliers and downstream customers", "Industry and geographic dependencies", "Supply disruptions and their direct/indirect financial implications", "Evidence-supported company relationships only"] },
-      { key: "daily-briefings", label: "Daily Briefings", path: "/briefings", icon: FileText, phase: 7,
-        scope: ["Morning, midday, closing and weekly briefings", "Observed movements separated from inferred explanations", "Not generated without sufficient data"] },
+      { key: "daily-briefings", label: "Briefings", path: "/briefings", icon: FileText, phase: 7,
+        scope: ["Daily and weekly rule-based briefings", "Observed movements separated from inferred explanations", "Not generated without sufficient data"] },
       { key: "ai-assistant", label: "AI Assistant (in Research Workspace)", path: "/assistant", icon: Bot, phase: 6,
         scope: ["Answers grounded in MarketIQ's stored data with references", "Flags missing, conflicting and outdated information", "Research support only — not financial advice"] },
     ],

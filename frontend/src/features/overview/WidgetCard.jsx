@@ -7,6 +7,7 @@ import { TopStoriesBody } from "@/features/overview/TopStoriesBody";
 import { TopThemesBody } from "@/features/themes/TopThemesBody";
 import { MarketWidgetBody } from "@/features/markets/MarketWidgetBody";
 import { WatchlistWidget } from "@/features/research/WatchlistWidget";
+import { BriefingWidget } from "@/features/briefings/BriefingWidget";
 
 function MetaRow({ label, value }) {
   return (
@@ -68,7 +69,7 @@ export function WidgetCard({ id, def, index, total, onHide, onMove }) {
           </button>
         </div>
       </header>
-      {def.body === "watchlist" ? <WatchlistWidget /> : def.body === "market" ? <MarketWidgetBody id={id} /> : def.body === "top_stories" ? <TopStoriesBody /> : def.body === "top_themes" ? <TopThemesBody /> : def.live ? <SystemStatusBody /> : <EmptyBody id={id} def={def} />}
+      {def.body === "briefing" ? <BriefingWidget /> : def.body === "watchlist" ? <WatchlistWidget /> : def.body === "market" ? <MarketWidgetBody id={id} /> : def.body === "top_stories" ? <TopStoriesBody /> : def.body === "top_themes" ? <TopThemesBody /> : def.live ? <SystemStatusBody /> : <EmptyBody id={id} def={def} />}
     </section>
   );
 }

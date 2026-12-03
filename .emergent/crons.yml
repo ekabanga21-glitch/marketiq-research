@@ -12,3 +12,9 @@ crons:
     endpoint: "{{BASE_URL}}/api/jobs/collect-markets"
     method: POST
     enabled: true
+  - name: automation
+    description: "Scheduled briefings and shared alert evaluation from stored data only (no provider or AI requests)"
+    cron: "*/15 * * * *"
+    endpoint: "{{BASE_URL}}/api/jobs/automation"
+    method: POST
+    enabled: true

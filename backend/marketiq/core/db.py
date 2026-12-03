@@ -89,6 +89,10 @@ INDEXES: dict[str, list[IndexModel]] = {
     "theme_runs": [IndexModel([("period", ASCENDING), ("generated_at", DESCENDING)], name="period_generated")],
     "ai_reservations": [IndexModel([("status", ASCENDING), ("created_at", DESCENDING)], name="status_created")],
     "ingestion_runs": [IndexModel([("started_at", DESCENDING)], name="started_desc")],
+    "briefings": [IndexModel([("period_key", ASCENDING)], name="period_key", unique=True, partialFilterExpression={"period_key": {"$type": "string"}}),
+                  IndexModel([("kind", ASCENDING), ("generated_at", DESCENDING)], name="kind_generated")],
+    "alerts": [IndexModel([("dedupe_key", ASCENDING)], name="dedupe_key", unique=True), IndexModel([("created_at", DESCENDING)], name="created_desc")],
+    "automation_runs": [IndexModel([("started_at", DESCENDING)], name="started_desc")],
     "cron_runs": [IndexModel([("run_id", ASCENDING)], name="run_id", unique=True)],
     "ai_analyses": [
         IndexModel([("cache_key", ASCENDING)], name="cache_key", unique=True),

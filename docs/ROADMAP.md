@@ -11,9 +11,16 @@ Budget: total operating cost $15–30/month (excluding Emergent development cost
 | 4 | Market & macroeconomic data | Economic consensus estimates; economic forecasts; forecast revisions; economic surprises; historical price provider evaluation (EODHD candidate, deferred); compact market dashboard refinement | Not started |
 | 5 | Asset Explorer, watchlists, model portfolios | Corporate consensus estimates; revenue and EPS forecasts; earnings revisions; management guidance; estimate dispersion; forward valuation metrics | Complete (v0.5.1, incl. 5.1 corrections); estimate dispersion/revisions/guidance unavailable on current provider plans |
 | 6 | Research notebook, filings, AI research assistant | **Supply Chains module**: upstream suppliers; downstream customers; industry and geographic dependencies; supply disruptions; direct and indirect financial implications; evidence-supported company relationships; historical narrative analysis | Implemented, acceptance pending (see PHASE6_COMPLETION_REPORT.md) |
-| 7 | Briefings, alerts, scheduled automation | Emerging market-theme alerts; significant consensus-revision alerts; supply-chain disruption alerts; daily and weekly intelligence briefings | Not started |
+| 7 | Briefings, alerts, scheduled automation | Emerging market-theme alerts; significant consensus-revision alerts; supply-chain disruption alerts; daily and weekly intelligence briefings | Implemented (core); acceptance pending. Deferred: theme, consensus-revision and supply-disruption alerts, quiet hours, earnings-date alerts |
 | 8 | Integration, security review, performance testing, deployment | Data-quality validation; AI analytical-reliability testing; security review; performance optimisation; production deployment | Not started |
 
 Notes
 - Consensus estimates and forecasts (Phases 4–5) generally require licensed data; free coverage is limited. Provider options will be assessed with costs before implementation.
 - Market Themes (P3) and Supply Chains (P6) appear in the sidebar as clearly labelled scheduled modules.
+
+## Release backlog (carried forward, unresolved)
+- Missing/unknown verified security types may still qualify for portfolio simulations (Phase 5/6 defect).
+- International daily risk metrics unavailable without verified non-US exchange calendars (NYSE calendar applied to all).
+- Four corrected Phase 6 evidence-integrity browser workflows need focused retesting.
+- Live OpenAI validation deferred.
+- Intermittent test `test_phase6.py::test_supply_chain_identity_relationships_quant_graph` (fails ~1 in 4 runs under parallel execution; test isolation issue, not investigated in Phase 7).

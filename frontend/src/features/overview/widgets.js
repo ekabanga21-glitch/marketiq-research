@@ -10,7 +10,7 @@ export const WIDGETS = {
   top_stories: { title: "Top Market-Moving Stories", phase: 2, wide: true, source: "Stored news events", live: true, body: "top_stories" },
   top_themes: { title: "Top Market Themes", phase: 3, wide: true, source: "Generated market themes", live: true, body: "top_themes" },
   watchlist_developments: { title: "Watchlist Developments", phase: 5, wide: true, source: "Watchlists · stored company news · Finnhub earnings calendar", live: true, body: "watchlist" },
-  daily_briefing: { title: "Daily Intelligence Briefing", phase: 7, wide: true, source: "MarketIQ briefings", note: "Generated only when sufficient underlying data exists." },
+  daily_briefing: { title: "Briefing & Alerts", phase: 7, wide: true, source: "Stored briefings · alerts · FRED release calendar", live: true, body: "briefing" },
   upcoming_catalysts: { title: "Upcoming Market Catalysts", phase: 4, source: "FRED release calendar", live: true, body: "market" },
   system_status: { title: "System Status", phase: 1, wide: true, source: "MarketIQ backend", live: true, body: "system_status" },
 };

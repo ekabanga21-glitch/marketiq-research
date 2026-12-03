@@ -22,6 +22,8 @@ import AssetExplorerPage from "@/features/research/AssetExplorerPage";
 import WatchlistsPage from "@/features/research/WatchlistsPage";
 import PortfoliosPage from "@/features/research/PortfoliosPage";
 import ResearchWorkspacePage from "@/features/notebook/ResearchWorkspacePage";
+import BriefingsPage from "@/features/briefings/BriefingsPage";
+import AlertsPage from "@/features/briefings/AlertsPage";
 import FilingsPage from "@/features/filings/FilingsPage";
 import SupplyChainPage from "@/features/supply/SupplyChainPage";
 
@@ -29,7 +31,7 @@ function AssistantRedirect() {
   return <Navigate to="/notebook" replace />;
 }
 
-const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/assets": AssetExplorerPage, "/watchlists": WatchlistsPage, "/portfolios": PortfoliosPage, "/notebook": ResearchWorkspacePage, "/supply-chains": SupplyChainPage, "/assistant": AssistantRedirect, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/assets": AssetExplorerPage, "/watchlists": WatchlistsPage, "/portfolios": PortfoliosPage, "/notebook": ResearchWorkspacePage, "/supply-chains": SupplyChainPage, "/assistant": AssistantRedirect, "/briefings": BriefingsPage, "/alerts": AlertsPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();

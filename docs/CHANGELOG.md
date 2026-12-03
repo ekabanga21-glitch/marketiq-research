@@ -1,5 +1,8 @@
 # Changelog
 
+## Phase 7 — implemented, acceptance pending (2026-12-03) — accepted version unchanged (v0.5.1)
+- Rule-based daily/weekly briefings from stored data (source-linked, dated snapshots, limitations, history, filters, copy/Markdown); in-app alerts (watchlist news, price thresholds with crossing/reset, economic/filing events, research monitoring, system); shared `automation` cron job with lock, dedupe and status; Overview widget. No provider or AI requests. See docs/PHASE7_COMPLETION_REPORT.md.
+
 ## Phase 6 — implemented, acceptance pending (2026-12-03)
 - Final corrections: fact/relationship evidence-integrity suspension, `oth:` portfolio rejection, verified NYSE-session risk intervals, edit controls, excerpt validation, graph source filter, project timestamps.
 - Research Workspace (projects, labelled records, evidence library with server-side provenance and snapshots, activity, outputs + Markdown), Corporate Filings (on-demand SEC discovery/retrieval, sanitized reader, search), Supply Chain Intelligence (entities, evidence-gated relationships, risks, bounded graph), AI assistant infrastructure (mock-tested; live requests gated off).

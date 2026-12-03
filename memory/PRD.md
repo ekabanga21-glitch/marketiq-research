@@ -103,3 +103,8 @@ Routers notebook.py/filings.py/supply.py; frontend features/notebook, filings, s
 
 ## 2026-12-03 — Phase 6 final corrections (version 0.5.1, acceptance pending)
 Done: revalidate_facts, rel evidence_review, oth: reject, XNYS sessions, edits, excerpt expected_text/doc_version, graph source filter. 127 tests. Blockers: non-US calendar for risk (suppress unless all US), eq: unknown security_type eligibility.
+
+## 2026-12-03 — Phase 7 implemented (accepted version stays 0.5.1)
+- Briefings (automation.py build_briefing/to_markdown; /api/briefings*), alerts (alert_rules, alerts with dedupe_key; /api/alerts, /api/alert-rules, /api/automation/*), shared cron `automation` -> /api/jobs/automation (owner_db, job_locks lock). Frontend /briefings, /alerts, Overview daily_briefing widget.
+- Tests: tests/test_phase7.py (11). Full suite 138; intermittent Phase 6 test flake under xdist logged in ROADMAP backlog.
+- Deferred: theme/consensus/supply-disruption alerts, quiet hours, earnings reminders.
