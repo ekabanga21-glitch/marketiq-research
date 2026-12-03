@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -32,10 +32,12 @@ function Reader({ docKey }) {
   const { data, isLoading } = useQuery({ queryKey: ["filing-doc", docKey, offset], queryFn: async () => (await api.get(`/filings/doc/${encodeURIComponent(docKey)}?offset=${offset}`)).data });
   const search = async () => { try { setHits((await api.get(`/filings/doc/${encodeURIComponent(docKey)}/search?q=${encodeURIComponent(q)}`)).data); } catch (err) { toast.error(errorMessage(err)); } };
   const [selExtra, setSelExtra] = useState(null);
+  useEffect(() => setSelExtra(null), [offset, docKey]);
   const onSelect = () => {
     const s = window.getSelection()?.toString() || "";
     const at = s.length >= 20 ? data.text.indexOf(s) : -1;
-    setSelExtra(at >= 0 ? { offset: data.offset + at, length: Math.min(s.length, 3000) } : null);
+    const sel = s.slice(0, 3000);
+    setSelExtra(at >= 0 ? { offset: data.offset + at, length: sel.length, expected_text: sel, doc_version: data.version } : null);
   };
   if (isLoading || !data) return <p className="text-xs text-mq-muted">Loading document…</p>;
   return (
@@ -52,7 +54,7 @@ function Reader({ docKey }) {
           <Button size="sm" className="h-8 text-xs" onClick={search} disabled={q.length < 2} data-testid="filing-search-btn">Find</Button></div>
         {hits && <ul className="max-h-80 space-y-1 overflow-y-auto" data-testid="filing-hits">{hits.hits.length ? hits.hits.map((h) => (
           <li key={h.offset} className="border-b border-mq-line/50 pb-1"><button type="button" onClick={() => setOffset(Math.max(0, h.offset - 500))} className="text-left text-[11px] text-mq-muted hover:text-mq-text">…{h.excerpt}…</button>
-            <AddToResearch refType="filing_excerpt" refId={docKey} extra={{ offset: Math.max(0, h.offset - 200), length: 600 }} label="Add excerpt" testId={`hit-add-${h.offset}`} /></li>)) : <li className="text-mq-muted">No matches.</li>}</ul>}
+            <AddToResearch refType="filing_excerpt" refId={docKey} extra={{ offset: Math.max(0, h.offset - 200), length: h.excerpt.length, expected_text: h.excerpt, doc_version: data.version }} label="Add excerpt" testId={`hit-add-${h.offset}`} /></li>)) : <li className="text-mq-muted">No matches.</li>}</ul>}
       </aside>
       <div className="lg:col-span-3">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">

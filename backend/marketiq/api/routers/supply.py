@@ -17,7 +17,7 @@ KINDS = Literal["listed_company", "private_company", "industry", "commodity", "r
 REL_TYPES = Literal["supplier_to_customer", "customer_of_supplier", "manufacturer_to_product", "company_to_manufacturing_region",
                     "company_to_commodity_input", "company_to_infrastructure", "company_to_industry_exposure", "distributor_to_manufacturer",
                     "commercial_partnership", "other_dependency"]
-STATUS = Literal["documented", "hypothesis", "unverified", "historical", "contradicted"]
+STATUS = Literal["documented", "hypothesis", "unverified", "historical", "contradicted", "evidence_review"]
 METRICS = Literal["revenue_exposure", "customer_concentration", "procurement_exposure", "geographic_revenue_exposure", "production_concentration"]
 SOURCE_REFS = ("news_article", "news_event", "filing", "filing_excerpt", "statement", "external")
 MAX_NODES = 40
@@ -110,6 +110,7 @@ class RelationshipIn(BaseModel):
     notes: str = Field("", max_length=4000)
     sources: list[SourceRef] = Field(default_factory=list, max_length=20)
     quantitative: list[Quant] = Field(default_factory=list, max_length=10)
+    remove_sources: list[int] = Field(default_factory=list, max_length=20)
 
 
 async def _sources(refs: list[SourceRef]) -> list[dict]:
@@ -126,6 +127,8 @@ async def _sources(refs: list[SourceRef]) -> list[dict]:
 
 
 async def _validate_rel(body: RelationshipIn, existing: Optional[list] = None) -> dict:
+    if body.status == "evidence_review":
+        raise HTTPException(422, "Evidence-review status is set automatically when a documented relationship loses its qualifying sources")
     if body.source_id == body.target_id:
         raise HTTPException(422, "A relationship needs two different entities")
     ents = {str(e["_id"]): e for e in await db.sc_entities.find({"_id": {"$in": [oid(body.source_id), oid(body.target_id)]}, "deleted_at": None}).to_list(2)}
@@ -159,10 +162,27 @@ async def rel_or_404(rid: str) -> dict:
 @router.put("/supply/relationships/{rid}")
 async def update_rel(rid: str, body: RelationshipIn, owner: dict = Depends(require_owner)):
     prev = await rel_or_404(rid)
-    d = await _validate_rel(body, prev["sources"])  # existing evidence is preserved; new sources are appended
-    hist = {"at": utcnow(), "status": prev["status"], "description": prev["description"]}
+    removed = set(i for i in body.remove_sources if 0 <= i < len(prev["sources"]))
+    kept = [s for n, s in enumerate(prev["sources"]) if n not in removed]  # snapshots of remaining sources are preserved untouched
+    shift = lambda i: i - sum(1 for r in removed if r < i)  # noqa: E731
+    orphans, quant = [], []
+    for x in body.quantitative:
+        if x.basis == "evidence" and x.source_index in removed:
+            orphans.append({**x.model_dump(), "source_index": None, "needs_review": True, "label": "Cited source removed - requires review"})
+        else:
+            quant.append(x.model_copy(update={"source_index": shift(x.source_index)}) if x.source_index is not None else x)
+    auto_review = (body.status == "documented" and removed and not any(s["classification"] in ("primary", "secondary") for s in kept)
+                   and not body.sources)
+    check = body.model_copy(update={"quantitative": quant, "sources": body.sources, "status": "unverified" if auto_review else body.status})
+    d = await _validate_rel(check, kept)
+    d["quantitative"] += orphans + [q for q in prev["quantitative"] if q.get("needs_review")]  # never silently discarded
+    if auto_review:
+        d.update(status="evidence_review", review_reason="Documented status suspended: its last primary/secondary source was removed. Attach a qualifying source and re-save as documented.")
+    else:
+        d["review_reason"] = None
+    hist = {"at": utcnow(), "status": prev["status"], "description": prev["description"], "removed_sources": [prev["sources"][i]["title"] for i in sorted(removed)]}
     await db.sc_relationships.update_one({"_id": prev["_id"]}, {"$set": {**d, "updated_at": utcnow()}, "$push": {"history": hist}})
-    return {"ok": True}
+    return {"ok": True, "status": d["status"]}
 
 
 @router.post("/supply/relationships/{rid}/review")
@@ -202,10 +222,10 @@ async def entity_rels(eid: str, status: str = "", type: str = "", source_class: 
 
 
 @router.get("/supply/graph/{eid}")
-async def graph(eid: str, depth: int = 1, status: str = "", owner: dict = Depends(require_owner)):
+async def graph(eid: str, depth: int = 1, status: str = "", source_class: str = "", owner: dict = Depends(require_owner)):
     depth = 1 if depth < 2 else 2
     focal = await db.sc_entities.find_one({"_id": oid(eid), "deleted_at": None}) or _missing("Entity not found")
-    base = _filter(status, "", "", False)
+    base = _filter(status, "", source_class, False)
     nodes, edges, frontier = {eid: {"id": eid, "name": focal["name"], "kind": focal["kind"], "level": 0}}, {}, [eid]
     truncated = False
     for level in range(1, depth + 1):
@@ -254,6 +274,16 @@ async def create_risk(body: RiskIn, owner: dict = Depends(require_owner)):
     d = {**body.model_dump(exclude={"sources"}), "sources": await _sources(body.sources), "label": "Owner assessment - no numerical risk score"}
     r = await db.sc_risks.insert_one({**d, "created_at": utcnow(), "deleted_at": None})
     return {"id": str(r.inserted_id)}
+
+
+@router.put("/supply/risks/{rid}")
+async def update_risk(rid: str, body: RiskIn, owner: dict = Depends(require_owner)):
+    prev = await db.sc_risks.find_one({"_id": oid(rid), "deleted_at": None}) or _missing("Risk not found")
+    if (body.entity_id or None) != prev.get("entity_id") or (body.relationship_id or None) != prev.get("relationship_id"):
+        raise HTTPException(422, "A risk cannot be moved to another entity or relationship")
+    d = {**body.model_dump(exclude={"sources"}), "sources": prev["sources"] + await _sources(body.sources), "updated_at": utcnow()}
+    await db.sc_risks.update_one({"_id": prev["_id"]}, {"$set": d})
+    return {"ok": True}
 
 
 @router.delete("/supply/risks/{rid}")

@@ -33,14 +33,16 @@ export function AddToResearch({ refType, refId, extra = {}, label = "Add to rese
   const [stance, setStance] = useState("context");
   const [cls, setCls] = useState("default");
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
   const { data } = useProjects();
   const save = async () => {
+    setBusy(true);
     try {
       await api.post(`/research/projects/${pid}/evidence`, { ref_type: refType, ref_id: refId, stance, owner_note: note, ...(cls !== "default" ? { classification: cls } : {}), ...extra });
       toast.success("Added to research project with source provenance");
       qc.invalidateQueries({ queryKey: ["research-project", pid] });
       setOpen(false); setNote("");
-    } catch (err) { toast.error(errorMessage(err)); }
+    } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -56,7 +58,7 @@ export function AddToResearch({ refType, refId, extra = {}, label = "Add to rese
           <Pick value={cls} onChange={setCls} options={[["default", "Default classification for this source"], ...Object.entries(CLASS_LABELS).filter(([k]) => k !== "ai_interpretation")]} testId={`${testId}-class`} />
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Your observation (optional)" className="min-h-[60px] bg-mq-input text-xs" data-testid={`${testId}-note`} />
           <p className="text-[10px] text-mq-muted">Title, publisher, date and URL are taken from the stored record, not typed in. Market, macro and statement values are saved as a dated snapshot.</p>
-          <Button size="sm" className="h-8 w-full text-xs" disabled={!pid} onClick={save} data-testid={`${testId}-save`}>Add evidence</Button>
+          <Button size="sm" className="h-8 w-full text-xs" disabled={!pid || busy} onClick={save} data-testid={`${testId}-save`}>Add evidence</Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -17,7 +17,7 @@ const KINDS = [["listed_company", "Listed company"], ["private_company", "Privat
 const REL = [["supplier_to_customer", "Supplier → customer"], ["customer_of_supplier", "Customer ← supplier"], ["manufacturer_to_product", "Manufacturer → product"], ["company_to_manufacturing_region", "Company → manufacturing region"],
   ["company_to_commodity_input", "Company → commodity input"], ["company_to_infrastructure", "Company → infrastructure dependency"], ["company_to_industry_exposure", "Company → industry exposure"],
   ["distributor_to_manufacturer", "Distributor → manufacturer"], ["commercial_partnership", "Documented commercial partnership"], ["other_dependency", "Other defined dependency"]];
-const STATUS = [["documented", "Documented"], ["hypothesis", "Owner hypothesis"], ["unverified", "Unverified report"], ["historical", "Historical / possibly outdated"], ["contradicted", "Contradicted"]];
+const STATUS = [["evidence_review", "Evidence review (suspended)"], ["documented", "Documented"], ["hypothesis", "Owner hypothesis"], ["unverified", "Unverified report"], ["historical", "Historical / possibly outdated"], ["contradicted", "Contradicted"]];
 const RISKS = ["supplier_concentration", "customer_concentration", "geographic_concentration", "commodity_dependency", "manufacturing_bottleneck", "infrastructure_constraint", "logistics_disruption", "regulatory_exposure", "demand_sensitivity"];
 const label = (arr, k) => arr.find(([v]) => v === k)?.[1] || k;
 
@@ -26,13 +26,14 @@ function NewEntity({ onCreated }) {
   const [kind, setKind] = useState("private_company");
   const [name, setName] = useState("");
   const [distinct, setDistinct] = useState(false);
-  const create = async (body) => { try { const { data } = await api.post("/supply/entities", { ...body, confirm_distinct: distinct }); onCreated(data.id); setName(""); } catch (err) { toast.error(errorMessage(err)); } };
+  const [busy, setBusy] = useState(false);
+  const create = async (body) => { setBusy(true); try { const { data } = await api.post("/supply/entities", { ...body, confirm_distinct: distinct }); onCreated(data.id); setName(""); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); } };
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="new-entity-form">
       <div className="w-44"><Pick value={kind} onChange={setKind} options={KINDS} testId="entity-kind" /></div>
       {kind === "listed_company" ? <InstrumentPicker onPick={(i) => create({ kind, name: i.name, instrument_id: i.id })} testId="entity-instrument" /> : (<>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Entity name" className="h-8 w-56 bg-mq-input text-xs" data-testid="entity-name" />
-        <Button size="sm" className="h-8 text-xs" disabled={!name.trim()} onClick={() => create({ kind, name })} data-testid="entity-create">Add entity</Button></>)}
+        <Button size="sm" className="h-8 text-xs" disabled={!name.trim() || busy} onClick={() => create({ kind, name })} data-testid="entity-create">Add entity</Button></>)}
       <label className="flex items-center gap-1 text-[10px] text-mq-muted"><input type="checkbox" checked={distinct} onChange={(e) => setDistinct(e.target.checked)} data-testid="entity-distinct" />Confirm distinct from similarly named entities</label>
     </div>
   );
@@ -52,27 +53,35 @@ function SourceFields({ src, setSrc }) {
   );
 }
 
-function NewRelationship({ focal, entities, done }) {
+function NewRelationship({ focal, entities, done, initial = null, onCancel }) {
   const { api } = useWorkspace();
-  const [f, setF] = useState({ other: "", outgoing: true, type: "supplier_to_customer", status: "unverified", description: "", effective_date: "" });
+  const [f, setF] = useState(initial ? { other: initial.source_id === focal ? initial.target_id : initial.source_id, outgoing: initial.source_id === focal, type: initial.type,
+    status: initial.status === "evidence_review" ? "unverified" : initial.status, description: initial.description, effective_date: initial.effective_date || "" }
+    : { other: "", outgoing: true, type: "supplier_to_customer", status: "unverified", description: "", effective_date: "" });
+  const [remove, setRemove] = useState([]);
+  const [busy, setBusy] = useState(false);
   const [src, setSrc] = useState({ ref_type: "none", ref_id: "", title: "", url: "", excerpt: "", classification: "secondary" });
   const [q, setQ] = useState({ use: false, metric: "revenue_exposure", value: "", unit: "%", denominator: "", period: "", basis: "owner_assumption" });
   const save = async () => {
     const sources = src.ref_type === "none" ? [] : [src.ref_type === "external" ? { ref_type: "external", title: src.title, url: src.url, excerpt: src.excerpt, classification: src.classification } : { ref_type: src.ref_type, ref_id: src.ref_id }];
     const quantitative = q.use ? [{ metric: q.metric, value: Number(q.value), unit: q.unit, denominator: q.denominator, period: q.period, basis: q.basis, ...(q.basis === "evidence" ? { source_index: 0 } : {}) }] : [];
+    const body = { source_id: f.outgoing ? focal : f.other, target_id: f.outgoing ? f.other : focal, type: f.type, status: f.status, description: f.description, effective_date: f.effective_date || null, sources,
+      quantitative: initial ? [...initial.quantitative.filter((x) => !x.needs_review).map(({ label: _l, needs_review: _n, ...x }) => x), ...quantitative] : quantitative, ...(initial ? { remove_sources: remove } : {}) };
+    setBusy(true);
     try {
-      await api.post("/supply/relationships", { source_id: f.outgoing ? focal : f.other, target_id: f.outgoing ? f.other : focal, type: f.type, status: f.status, description: f.description, effective_date: f.effective_date || null, sources, quantitative });
-      toast.success("Relationship recorded"); done();
-    } catch (err) { toast.error(errorMessage(err)); }
+      const { data } = initial ? await api.put(`/supply/relationships/${initial.id}`, body) : await api.post("/supply/relationships", body);
+      toast.success(data.status === "evidence_review" ? "Saved — documented status suspended pending evidence review" : "Relationship saved"); done();
+    } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
   };
   return (
     <div className="space-y-2 border-t border-mq-line pt-2 text-xs" data-testid="new-relationship-form">
-      <p className="mq-eyebrow">Record a relationship from identified evidence</p>
+      <p className="mq-eyebrow">{initial ? "Edit relationship (existing sources are kept unless removed)" : "Record a relationship from identified evidence"}</p>
+      {initial?.sources?.map((s, i) => <label key={i} className="flex items-center gap-1 text-[11px]"><input type="checkbox" checked={remove.includes(i)} onChange={(e) => setRemove(e.target.checked ? [...remove, i] : remove.filter((x) => x !== i))} data-testid={`rel-remove-src-${i}`} />Remove source: {s.title} ({CLASS_LABELS[s.classification]})</label>)}
       <div className="grid gap-2 md:grid-cols-4">
         <Pick value={f.outgoing ? "out" : "in"} onChange={(v) => setF({ ...f, outgoing: v === "out" })} options={[["out", "This entity is the source"], ["in", "This entity is the target"]]} testId="rel-direction" />
         <Pick value={f.other} onChange={(v) => setF({ ...f, other: v })} options={entities.filter((e) => e.id !== focal).map((e) => [e.id, `${e.name} (${label(KINDS, e.kind)})`])} testId="rel-other" placeholder="Other entity" />
         <Pick value={f.type} onChange={(v) => setF({ ...f, type: v })} options={REL} testId="rel-type" />
-        <Pick value={f.status} onChange={(v) => setF({ ...f, status: v })} options={STATUS} testId="rel-status" />
+        <Pick value={f.status} onChange={(v) => setF({ ...f, status: v })} options={STATUS.slice(1)} testId="rel-status" />
         <Textarea value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Description of the relationship" className="min-h-[40px] bg-mq-input text-xs md:col-span-3" data-testid="rel-description" />
         <Input value={f.effective_date} onChange={(e) => setF({ ...f, effective_date: e.target.value })} placeholder="Effective / publication date" className="h-8 bg-mq-input text-xs" data-testid="rel-date" />
       </div>
@@ -82,7 +91,8 @@ function NewRelationship({ focal, entities, done }) {
         <Pick value={q.metric} onChange={(v) => setQ({ ...q, metric: v })} options={[["revenue_exposure", "Revenue exposure"], ["customer_concentration", "Customer concentration"], ["procurement_exposure", "Procurement exposure"], ["geographic_revenue_exposure", "Geographic revenue"], ["production_concentration", "Production concentration"]]} testId="rel-quant-metric" />
         {["value", "unit", "denominator", "period"].map((k) => <Input key={k} value={q[k]} onChange={(e) => setQ({ ...q, [k]: e.target.value })} placeholder={k} className="h-8 bg-mq-input text-xs" data-testid={`rel-quant-${k}`} />)}
         <Pick value={q.basis} onChange={(v) => setQ({ ...q, basis: v })} options={[["owner_assumption", "Owner assumption"], ["evidence", "From the cited source"]]} testId="rel-quant-basis" /></div>}
-      <Button size="sm" className="h-8 text-xs" disabled={!f.other || !f.description} onClick={save} data-testid="rel-save">Save relationship</Button>
+      <div className="flex gap-2"><Button size="sm" className="h-8 text-xs" disabled={!f.other || !f.description || busy} onClick={save} data-testid="rel-save">{busy ? "Saving…" : "Save relationship"}</Button>
+        {initial && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onCancel} data-testid="rel-edit-cancel">Cancel</Button>}</div>
     </div>
   );
 }
@@ -99,7 +109,7 @@ function RelTable({ title, rows, focal, onSelect, testId }) {
   );
 }
 
-function RelDetail({ rid, refresh }) {
+function RelDetail({ rid, refresh, onEdit }) {
   const { api, timeZone, locale } = useWorkspace();
   const { data: r } = useQuery({ queryKey: ["sc-rel", rid], queryFn: async () => (await api.get(`/supply/relationships/${rid}`)).data });
   if (!r) return null;
@@ -107,6 +117,7 @@ function RelDetail({ rid, refresh }) {
   return (
     <div className="space-y-1 rounded border border-mq-line p-2 text-xs" data-testid="rel-detail">
       <p className="font-medium">{r.source_name} → {r.target_name} · {label(REL, r.type)} · {label(STATUS, r.status)}</p>
+      {r.review_reason && <p className="text-mq-warn" data-testid="rel-review-reason">{r.review_reason}</p>}
       <p>{r.description}</p>
       <p className="text-[10px] text-mq-muted">Effective {r.effective_date || "—"} · last reviewed {formatTimestamp(r.last_reviewed_at, timeZone, locale)}</p>
       {r.quantitative.map((x) => <p key={x.metric} data-testid="rel-quant">{x.metric.replaceAll("_", " ")}: {x.value} {x.unit} of {x.denominator} ({x.period}) — <span className="text-mq-warn">{x.label}</span></p>)}
@@ -115,6 +126,7 @@ function RelDetail({ rid, refresh }) {
       {r.sources.length ? r.sources.map((s, i) => <p key={i}>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="text-mq-accent">{s.title}</a> : s.title} · {CLASS_LABELS[s.classification]} {s.excerpt && <span className="text-mq-muted">— {s.excerpt.slice(0, 200)}</span>}</p>)
         : <p className="text-mq-warn">No supporting source — not verified.</p>}
       <div className="flex flex-wrap gap-2 pt-1">
+        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onEdit(r)} data-testid="rel-edit">Edit</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => review(false)} data-testid="rel-review">Mark reviewed</Button>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => review(true)} data-testid="rel-archive">Archive</Button>
         <AddToResearch refType="supply_relation" refId={rid} testId="rel-add-research" /></div>
@@ -124,17 +136,25 @@ function RelDetail({ rid, refresh }) {
 
 function Risks({ focal, risks, refresh }) {
   const { api } = useWorkspace();
-  const [f, setF] = useState({ category: "supplier_concentration", description: "", mechanism: "", assessment: "", limitations: "" });
-  const add = async () => { try { await api.post("/supply/risks", { entity_id: focal, ...f }); refresh(); setF({ ...f, description: "", mechanism: "", assessment: "", limitations: "" }); } catch (err) { toast.error(errorMessage(err)); } };
+  const blank = { category: "supplier_concentration", description: "", mechanism: "", assessment: "", limitations: "", relevant_date: "" };
+  const [f, setF] = useState(blank);
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    setBusy(true);
+    const body = { entity_id: focal, ...f, relevant_date: f.relevant_date || null };
+    try { await (editing ? api.put(`/supply/risks/${editing}`, body) : api.post("/supply/risks", body)); refresh(); setF(blank); setEditing(null); } catch (err) { toast.error(errorMessage(err)); } finally { setBusy(false); }
+  };
   return (
     <div className="space-y-2 text-xs" data-testid="supply-risks">
       <p className="mq-eyebrow">Supply chain risk research (owner assessments — no numerical scores)</p>
-      {risks.map((r) => <div key={r.id} className="border-b border-mq-line/50 py-1" data-testid={`risk-${r.id}`}><b>{r.category.replaceAll("_", " ")}</b>: {r.description}{r.mechanism && ` · mechanism: ${r.mechanism}`}{r.limitations && <span className="text-mq-muted"> · limits: {r.limitations}</span>}</div>)}
-      <div className="grid gap-2 md:grid-cols-5">
+      {risks.map((r) => <div key={r.id} className="border-b border-mq-line/50 py-1" data-testid={`risk-${r.id}`}><b>{r.category.replaceAll("_", " ")}</b>: {r.description}{r.mechanism && ` · mechanism: ${r.mechanism}`}{r.assessment && ` · assessment: ${r.assessment}`}{r.limitations && <span className="text-mq-muted"> · limits: {r.limitations}</span>}
+        {r.entity_id && <button type="button" onClick={() => { setEditing(r.id); setF({ category: r.category, description: r.description, mechanism: r.mechanism, assessment: r.assessment, limitations: r.limitations, relevant_date: r.relevant_date || "" }); }} className="ml-2 text-[11px] text-mq-accent" data-testid={`risk-edit-${r.id}`}>Edit</button>}</div>)}
+      <div className="grid gap-2 md:grid-cols-6">
         <Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={RISKS.map((k) => [k, k.replaceAll("_", " ")])} testId="risk-category" />
-        {["description", "mechanism", "assessment", "limitations"].map((k) => <Input key={k} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={k} className="h-8 bg-mq-input text-xs" data-testid={`risk-${k}`} />)}
+        {["description", "mechanism", "assessment", "limitations", "relevant_date"].map((k) => <Input key={k} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={k} className="h-8 bg-mq-input text-xs" data-testid={`risk-${k}`} />)}
       </div>
-      <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!f.description} onClick={add} data-testid="risk-add">Add risk</Button>
+      <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!f.description || busy} onClick={add} data-testid="risk-add">{busy ? "Saving…" : editing ? "Save risk" : "Add risk"}</Button>
     </div>
   );
 }
@@ -146,16 +166,24 @@ function Focal({ id, entities, setFocal }) {
   const [cls, setCls] = useState("all");
   const [depth, setDepth] = useState("1");
   const [sel, setSel] = useState(null);
+  const [editRel, setEditRel] = useState(null);
+  const [editEnt, setEditEnt] = useState(null);
   const qs = `?${status !== "all" ? `status=${status}&` : ""}${cls !== "all" ? `source_class=${cls}` : ""}`;
   const { data } = useQuery({ queryKey: ["sc-entity", id, qs], queryFn: async () => (await api.get(`/supply/entities/${id}/relationships${qs}`)).data });
-  const graph = useQuery({ queryKey: ["sc-graph", id, depth, status], queryFn: async () => (await api.get(`/supply/graph/${id}?depth=${depth}${status !== "all" ? `&status=${status}` : ""}`)).data });
+  const graph = useQuery({ queryKey: ["sc-graph", id, depth, status, cls], queryFn: async () => (await api.get(`/supply/graph/${id}?depth=${depth}${status !== "all" ? `&status=${status}` : ""}${cls !== "all" ? `&source_class=${cls}` : ""}`)).data });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["sc-entity", id] }); qc.invalidateQueries({ queryKey: ["sc-graph", id] }); qc.invalidateQueries({ queryKey: ["sc-rel"] }); };
   if (!data) return <p className="text-xs text-mq-muted">Loading…</p>;
   const e = data.entity;
   return (
     <section className="mq-panel space-y-3 p-3" data-testid="supply-focal">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-base font-semibold" data-testid="focal-name">{e.name}</h2>
+        <div>{editEnt ? <div className="flex flex-wrap gap-1" data-testid="entity-edit-form">
+            <Input value={editEnt.name} onChange={(x) => setEditEnt({ ...editEnt, name: x.target.value })} className="h-8 w-48 bg-mq-input text-xs" data-testid="entity-edit-name" />
+            <Input value={editEnt.description} onChange={(x) => setEditEnt({ ...editEnt, description: x.target.value })} placeholder="Description" className="h-8 w-64 bg-mq-input text-xs" data-testid="entity-edit-description" />
+            <Button size="sm" className="h-8 text-xs" onClick={async () => { try { await api.put(`/supply/entities/${id}`, { kind: e.kind, instrument_id: e.instrument_id, aliases: e.aliases, linked_series: e.linked_series, ...editEnt }); setEditEnt(null); refresh(); qc.invalidateQueries({ queryKey: ["sc-entities"] }); } catch (err) { toast.error(errorMessage(err)); } }} data-testid="entity-edit-save">Save</Button>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setEditEnt(null)}>Cancel</Button></div>
+          : <h2 className="text-base font-semibold" data-testid="focal-name">{e.name} <button type="button" onClick={() => setEditEnt({ name: e.name, description: e.description || "" })} className="text-[11px] font-normal text-mq-accent" data-testid="entity-edit">Edit</button></h2>}
+          {e.description && <p className="text-[11px] text-mq-muted">{e.description}</p>}
           <p className="text-[10px] text-mq-muted">{label(KINDS, e.kind)}{e.instrument_id && <> · <Link to={`/assets?id=${e.instrument_id}`} className="text-mq-accent">asset profile</Link></>}</p></div>
         <div className="flex flex-wrap gap-2">
           <div className="w-40"><Pick value={status} onChange={setStatus} options={[["all", "All statuses"], ...STATUS]} testId="focal-filter-status" /></div>
@@ -172,8 +200,9 @@ function Focal({ id, entities, setFocal }) {
         <RelTable title="Commodity dependencies" rows={data.commodity} focal={id} onSelect={setSel} testId="rel-commodity" />
         <RelTable title="Industry dependencies" rows={data.industry} focal={id} onSelect={setSel} testId="rel-industry" />
       </div>
-      {sel && <RelDetail rid={sel} refresh={refresh} />}
-      <NewRelationship focal={id} entities={entities} done={refresh} />
+      {sel && <RelDetail rid={sel} refresh={refresh} onEdit={setEditRel} />}
+      {editRel ? <NewRelationship key={editRel.id} focal={id} entities={entities} initial={editRel} onCancel={() => setEditRel(null)} done={() => { setEditRel(null); refresh(); }} />
+        : <NewRelationship focal={id} entities={entities} done={refresh} />}
       <Risks focal={id} risks={data.risks} refresh={refresh} />
     </section>
   );

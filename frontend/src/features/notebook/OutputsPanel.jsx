@@ -42,6 +42,7 @@ export function OutputsPanel({ projectId }) {
   const qc = useQueryClient();
   const [tpl, setTpl] = useState("company_note");
   const [openId, setOpenId] = useState(null);
+  const [busy, setBusy] = useState(false);
   const tpls = useQuery({ queryKey: ["research-templates"], queryFn: async () => (await api.get("/research/templates")).data });
   const docs = useQuery({ queryKey: ["research-outputs", projectId], queryFn: async () => (await api.get(`/research/outputs?project_id=${projectId}`)).data });
   const refresh = () => qc.invalidateQueries({ queryKey: ["research-outputs", projectId] });
@@ -51,7 +52,7 @@ export function OutputsPanel({ projectId }) {
     <div className="space-y-3" data-testid="outputs-panel">
       <div className="flex flex-wrap gap-2">
         <div className="w-64"><Pick value={tpl} onChange={setTpl} options={(tpls.data?.items || []).map((t) => [t.id, t.name])} testId="output-template" /></div>
-        <Button size="sm" className="h-8 text-xs" onClick={async () => { const r = await call(() => api.post(`/research/outputs?template=${tpl}&project_id=${projectId}`)); if (r) setOpenId(r.data.id); }} data-testid="output-create">New document</Button>
+        <Button size="sm" className="h-8 text-xs" disabled={busy} onClick={async () => { setBusy(true); const r = await call(() => api.post(`/research/outputs?template=${tpl}&project_id=${projectId}`)); setBusy(false); if (r) setOpenId(r.data.id); }} data-testid="output-create">New document</Button>
       </div>
       <ul className="space-y-1 text-xs">{(docs.data?.items || []).map((d) => (
         <li key={d.id} className={`flex items-center justify-between border-b border-mq-line/50 py-1 ${d.id === openId ? "text-mq-accent" : ""}`} data-testid={`output-${d.id}`}>

@@ -179,23 +179,35 @@ def corr(a, b):
     return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (len(a) - 1) / sa / sb
 
 
-MAX_GAP_DAYS = 4
-
-
 def missed_weekdays(a: str, b: str) -> int:
-    """Weekdays strictly between two observations; more than one (i.e. beyond a single holiday) is not a one-session return."""
     d0, d1 = date.fromisoformat(a), date.fromisoformat(b)
     return sum(1 for k in range(1, (d1 - d0).days) if (d0 + timedelta(days=k)).weekday() < 5)
+
+
+def consecutive_sessions(dates: list[str], mic: str = "XNYS") -> list[bool] | None:
+    """[i] True when dates[i-1] -> dates[i] are adjacent verified sessions of the exchange calendar (published schedules via exchange_calendars).
+    Unverifiable ranges return None so callers suppress daily metrics instead of guessing."""
+    import exchange_calendars as xc
+    try:
+        sessions = [d.date().isoformat() for d in xc.get_calendar(mic).sessions_in_range(dates[0], dates[-1])]
+    except Exception:  # outside the calendar's published range
+        return None
+    idx = {d: n for n, d in enumerate(sessions)}
+    return [False] + [a in idx and b in idx and idx[b] - idx[a] == 1 for a, b in zip(dates, dates[1:])]
+
+
 MIN_RETURNS = 59
 
 
 def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252, dates=None):
     out = {"observations": len(port_vals), "max_drawdown_pct": max_drawdown(port_vals), "cumulative_return_pct": (port_vals[-1] / port_vals[0] - 1) * 100,
            "annualized_volatility_pct": None}
-    ok = [i for i in range(1, len(port_vals)) if dates is None or missed_weekdays(dates[i - 1], dates[i]) <= 1]
+    adj = consecutive_sessions(dates) if dates else None
+    ok = [i for i in range(1, len(port_vals)) if adj and adj[i]] if dates else list(range(1, len(port_vals)))
     if len(ok) < MIN_RETURNS or len(ok) < 0.95 * (len(port_vals) - 1):
-        out["risk_note"] = (f"Risk metrics suppressed: only {len(ok)} of {len(port_vals) - 1} returns are between consecutive sessions "
-                            f"(at most one missed weekday); irregular intervals are not annualized as daily returns.")
+        out["risk_note"] = (f"Risk metrics suppressed: only {len(ok)} of {len(port_vals) - 1} returns are between consecutive verified NYSE sessions "
+                            f"(exchange_calendars schedule); missing or unverifiable sessions are not treated as one-day returns. "
+                            f"Period price return and drawdown remain shown. International exchange calendars are deferred.")
         if bench_vals:
             out["benchmark_return_pct"] = (bench_vals[-1] / bench_vals[0] - 1) * 100
         return out

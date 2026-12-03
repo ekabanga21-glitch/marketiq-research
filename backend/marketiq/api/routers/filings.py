@@ -1,4 +1,5 @@
 """Phase 6 Corporate Filings: on-demand SEC filing discovery, bounded document retrieval, text reader and search (owner-only)."""
+import hashlib
 import re
 from html.parser import HTMLParser
 
@@ -148,7 +149,7 @@ async def retrieve(acc: str, document: str = "", owner: dict = Depends(require_t
     text = html_to_text(raw) if doc.endswith(("htm", "html")) else raw
     truncated = len(text) > MAX_CHARS
     text = text[:MAX_CHARS]
-    rec = {"_id": key, "accession": acc, "document": doc, "url": url, "text": text, "chars": len(text), "truncated": truncated,
+    rec = {"_id": key, "accession": acc, "document": doc, "url": url, "text": text, "version": hashlib.sha256(text.encode()).hexdigest()[:16], "chars": len(text), "truncated": truncated,
            "sections": detect_sections(text), "section_method": "Automatic 'Item' heading detection (best-effort; verify against the original)",
            "retrieved_at": utcnow(), "bytes": len(r.content)}
     await db.filing_documents.replace_one({"_id": key}, rec, upsert=True)
@@ -167,7 +168,8 @@ async def read(key: str, offset: int = 0, owner: dict = Depends(require_owner)):
     f = await db.sec_filings.find_one({"_id": d["accession"]}) or {}
     return _j({"key": key, "accession": d["accession"], "document": d["document"], "url": d["url"], "company": f.get("company"), "form": f.get("form"),
                "filed": f.get("filed"), "chars": d["chars"], "truncated": d["truncated"], "sections": d["sections"], "section_method": d["section_method"],
-               "offset": offset, "text": d["text"][offset:offset + PAGE], "retrieved_at": d["retrieved_at"]})
+               "offset": offset, "text": d["text"][offset:offset + PAGE], "retrieved_at": d["retrieved_at"],
+               "version": d.get("version") or hashlib.sha256(d["text"].encode()).hexdigest()[:16]})
 
 
 @router.get("/filings/doc/{key}/search")

@@ -184,7 +184,8 @@ def test_risk_irregular_intervals_suppressed_and_valid_zero():
     days = [(date(2026, 1, 5) + timedelta(days=7 * i)).isoformat() for i in range(80)]  # weekly gaps
     m = an.risk_metrics([100 + i for i in range(80)], None, 0.0001, dates=days)
     assert m["annualized_volatility_pct"] is None and "suppressed" in m["risk_note"]
-    daily = [(date(2026, 1, 5) + timedelta(days=i)).isoformat() for i in range(80)]
+    import exchange_calendars as xc
+    daily = [d.date().isoformat() for d in xc.get_calendar("XNYS").sessions_in_range("2025-01-02", "2025-06-30")][:80]
     flat = [100.0] * 80
     z = an.risk_metrics(flat, flat, 0.0001, dates=daily)
     assert z["annualized_volatility_pct"] == 0 and z["tracking_error_pct"] == 0 and "sharpe" not in z and z["information_ratio"] is None
@@ -339,3 +340,15 @@ def test_nonpositive_prices_block_portfolio():
         assert out["performance"] is None and "Zero or negative" in out["performance_reason"]
     finally:
         SEED["idx:spx"] = [(d, 100 + i) for i, d in enumerate(B)]
+
+
+def test_verified_sessions_vs_ambiguous_gaps():
+    adj = an.consecutive_sessions(["2025-01-16", "2025-01-17", "2025-01-21", "2025-01-23"])  # Jan 20 = MLK (verified closure); Jan 22 missing
+    assert adj == [False, True, True, False]
+    assert an.consecutive_sessions(["1800-01-02", "1800-01-03"]) is None  # outside published calendar -> unverifiable
+
+
+def test_other_directory_type_rejected():
+    from marketiq.api.routers.research import kind_issue
+    assert "other" in kind_issue({"id": "oth:x.us", "name": "X", "kind": "equity"})
+    assert kind_issue({"id": "eq:x.us", "name": "X", "kind": "equity"}) is None

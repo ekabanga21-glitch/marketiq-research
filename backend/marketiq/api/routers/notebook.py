@@ -1,4 +1,5 @@
 """Phase 6 Research Workspace: projects, structured components, evidence library, activity, outputs, AI assistant (owner-only)."""
+import hashlib
 import json
 import os
 import re
@@ -25,7 +26,8 @@ PROJECT_TYPES = Literal["company", "industry", "sector", "macroeconomic", "suppl
 STATUSES = Literal["planned", "in_progress", "under_review", "completed", "archived"]
 SECTIONS = Literal["thesis", "supporting_evidence", "contradictory_evidence", "assumption", "observation", "financial_driver",
                    "catalyst", "risk", "open_question", "conclusion"]
-NATURES = Literal["fact", "owner_assumption", "interpretation", "ai_generated"]
+NATURES = Literal["fact", "owner_assumption", "interpretation", "ai_generated", "evidence_review"]
+QUALIFYING = ("primary", "secondary")
 CLASSIFICATIONS = Literal["primary", "secondary", "owner_assumption", "unverified", "ai_interpretation"]
 REF_TYPES = Literal["news_article", "news_event", "filing", "filing_excerpt", "statement", "econ", "market", "asset",
                     "supply_relation", "asset_assumption", "watchlist_note", "research_item", "external"]
@@ -49,7 +51,22 @@ async def project_or_404(pid: str) -> dict:
 
 
 async def log(pid, action: str, detail: str = "") -> None:
-    await db.research_activity.insert_one({"project_id": str(pid), "action": action, "detail": detail[:300], "at": utcnow()})
+    now = utcnow()
+    await db.research_activity.insert_one({"project_id": str(pid), "action": action, "detail": detail[:300], "at": now})
+    await db.research_projects.update_one({"_id": oid(pid)}, {"$set": {"updated_at": now}})
+
+
+async def revalidate_facts(pid: str, cause: str) -> int:
+    """Facts whose last qualifying source was removed or reclassified keep their text but lose factual status pending owner review."""
+    live = {str(e["_id"]) for e in await db.research_evidence.find({"project_id": pid, "deleted_at": None, "classification": {"$in": list(QUALIFYING)}}, {"_id": 1}).to_list(1000)}
+    n = 0
+    for it in await db.research_items.find({"project_id": pid, "deleted_at": None, "nature": "fact"}).to_list(1000):
+        if not live.intersection(it["evidence_ids"]):
+            reason = f"Factual classification suspended: no remaining primary or secondary source ({cause}). Attach qualifying evidence and re-save as a fact, or reclassify."
+            await db.research_items.update_one({"_id": it["_id"]}, {"$set": {"nature": "evidence_review", "suspended_from": "fact", "review_reason": reason, "updated_at": utcnow()}})
+            await log(pid, "fact_suspended", f"{it['text'][:80]} — {cause}")
+            n += 1
+    return n
 
 
 # ---------------- projects ----------------
@@ -135,7 +152,9 @@ async def _check_item(pid: str, body: ItemIn, prev: Optional[dict] = None) -> No
     ev = await db.research_evidence.find({"_id": {"$in": [oid(e) for e in body.evidence_ids]}, "project_id": pid, "deleted_at": None}).to_list(50)
     if len(ev) != len(set(body.evidence_ids)):
         raise HTTPException(422, "Every linked evidence record must belong to this project")
-    if body.nature == "fact" and not any(e["classification"] in ("primary", "secondary") for e in ev):
+    if body.nature == "evidence_review" and not (prev and prev["nature"] == "evidence_review"):
+        raise HTTPException(422, "Evidence-review status is set automatically when a fact loses its qualifying sources")
+    if body.nature == "fact" and not any(e["classification"] in QUALIFYING for e in ev):
         raise HTTPException(422, "A fact must be linked to at least one primary or secondary source; otherwise record it as an assumption or interpretation")
     if body.nature == "ai_generated" and not (prev and prev["nature"] == "ai_generated"):
         raise HTTPException(422, "AI-generated content can only be created by accepting an assistant draft")
@@ -155,7 +174,8 @@ async def add_item(pid: str, body: ItemIn, owner: dict = Depends(require_owner))
 async def update_item(pid: str, iid: str, body: ItemIn, owner: dict = Depends(require_owner)):
     prev = await db.research_items.find_one({"_id": oid(iid), "project_id": pid, "deleted_at": None}) or _missing("Item not found")
     await _check_item(pid, body, prev)
-    await db.research_items.update_one({"_id": prev["_id"]}, {"$set": {**body.model_dump(), "updated_at": utcnow()}})
+    extra = {"review_reason": None, "suspended_from": None} if body.nature != "evidence_review" else {}
+    await db.research_items.update_one({"_id": prev["_id"]}, {"$set": {**body.model_dump(), **extra, "updated_at": utcnow()}})
     await log(pid, "component_updated", f"{body.section}: {prev['nature']} -> {body.nature}")
     return {"ok": True}
 
@@ -183,6 +203,8 @@ class EvidenceIn(BaseModel):
     url: str = Field("", max_length=2000)
     published_at: str = Field("", max_length=40)
     excerpt: str = Field("", max_length=4000)
+    expected_text: str = Field("", max_length=3000)
+    doc_version: str = Field("", max_length=80)
 
 
 def _iso(v):
@@ -225,11 +247,14 @@ async def build_reference(b: EvidenceIn) -> dict:
                "entity": f.get("instrument_id"), "excerpt": "", "default_class": "primary",
                "snapshot": {"accession": acc, "form": f["form"], "report_date": f.get("report_date"), "is_amendment": f.get("is_amendment")}}
         if t == "filing_excerpt":
-            doc = await db.filing_documents.find_one({"_id": rid}, {"text": 1}) or _missing("Retrieve the document before excerpting it")
+            doc = await db.filing_documents.find_one({"_id": rid}, {"text": 1, "version": 1}) or _missing("Retrieve the document before excerpting it")
             ex = doc["text"][b.offset:b.offset + b.length]
             if not ex.strip():
                 raise HTTPException(422, "Excerpt range is outside the document")
-            out.update(excerpt=ex, snapshot={**out["snapshot"], "offset": b.offset, "length": len(ex)})
+            ver = doc.get("version") or hashlib.sha256(doc["text"].encode()).hexdigest()[:16]
+            if not b.expected_text or ex != b.expected_text or (b.doc_version and b.doc_version != ver):
+                raise HTTPException(422, "The selected passage no longer matches this stored document - select the text again")
+            out.update(excerpt=ex, snapshot={**out["snapshot"], "document_key": rid, "doc_version": ver, "offset": b.offset, "length": len(ex)})
         return out
     if t == "statement":
         inst_id, freq, metric, period = _split(rid, 4, "instrument|annual or quarterly|metric|period")
@@ -316,7 +341,7 @@ async def update_evidence(pid: str, eid: str, body: EvidenceUpdate, owner: dict 
     _check_class(e["ref_type"], body.classification, (e.get("snapshot") or {}).get("status"))
     await db.research_evidence.update_one({"_id": e["_id"]}, {"$set": {**body.model_dump(), "updated_at": utcnow()}})
     await log(pid, "evidence_updated", f"{e['title']}: {e['classification']} -> {body.classification}")
-    return {"ok": True}
+    return {"ok": True, "facts_suspended": await revalidate_facts(pid, f"'{e['title'][:60]}' reclassified as {body.classification}")}
 
 
 @router.delete("/research/projects/{pid}/evidence/{eid}")
@@ -325,7 +350,7 @@ async def delete_evidence(pid: str, eid: str, owner: dict = Depends(require_owne
     if not r.matched_count:
         _missing("Evidence not found")
     await log(pid, "evidence_removed")
-    return {"ok": True}
+    return {"ok": True, "facts_suspended": await revalidate_facts(pid, "a linked source was removed")}
 
 
 # ---------------- research outputs ----------------

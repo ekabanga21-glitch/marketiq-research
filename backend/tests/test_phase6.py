@@ -139,7 +139,11 @@ def test_document_sanitized_sections_search_cache_and_excerpt():
     hits = run(lambda: F.search("0000320193-26-000001", "supply chain", owner=O))["hits"]
     assert hits and "Supply chain" in hits[0]["excerpt"]
     pid = project()
-    run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="filing_excerpt", ref_id="0000320193-26-000001", offset=hits[0]["offset"], length=60), owner=O))
+    stale = N.EvidenceIn(ref_type="filing_excerpt", ref_id="0000320193-26-000001", offset=hits[0]["offset"] + 5, length=60, expected_text=text[hits[0]["offset"]:hits[0]["offset"] + 60])
+    assert err(lambda: N.add_evidence(pid, stale, owner=O)).status_code == 422  # stale offsets never save a different passage
+    assert err(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="filing_excerpt", ref_id="0000320193-26-000001", offset=0, length=60), owner=O)).status_code == 422
+    good = text[hits[0]["offset"]:hits[0]["offset"] + 60]
+    run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="filing_excerpt", ref_id="0000320193-26-000001", offset=hits[0]["offset"], length=60, expected_text=good), owner=O))
     ev = run(lambda: N.get_project(pid, owner=O))["evidence"][0]
     assert ev["excerpt"].startswith("Supply chain") and ev["classification"] == "primary" and ev["snapshot"]["is_amendment"] is False
 
@@ -315,3 +319,55 @@ def test_live_assistant_not_authorized_in_phase6():
         assert r.status_code == 409 and "not authorized" in r.json()["detail"]
     finally:
         app.dependency_overrides.clear()
+
+
+def _ext(pid, cls="secondary", title="Src"):
+    return run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="external", title=title, classification=cls), owner=O))["id"]
+
+
+def test_fact_suspended_when_last_source_removed_or_reclassified():
+    pid = project()
+    e1, e2 = _ext(pid, title="A"), _ext(pid, title="B")
+    f1 = run(lambda: N.add_item(pid, N.ItemIn(section="thesis", text="Margin expanded", nature="fact", evidence_ids=[e1, e2]), owner=O))["id"]
+    before = run(lambda: N.get_project(pid, owner=O))["project"]["updated_at"]
+    assert run(lambda: N.delete_evidence(pid, e1, owner=O))["facts_suspended"] == 0  # another qualifying source remains
+    r = run(lambda: N.update_evidence(pid, e2, N.EvidenceUpdate(stance="context", classification="unverified"), owner=O))
+    assert r["facts_suspended"] == 1
+    data = run(lambda: N.get_project(pid, owner=O))
+    it = next(i for i in data["items"] if i["id"] == f1)
+    assert it["nature"] == "evidence_review" and it["text"] == "Margin expanded" and "suspended" in it["review_reason"]
+    assert any(a["action"] == "fact_suspended" for a in data["activity"]) and data["project"]["updated_at"] > before
+    assert err(lambda: N.update_item(pid, f1, N.ItemIn(section="thesis", text="Margin expanded", nature="fact", evidence_ids=[e2]), owner=O)).status_code == 422
+    e3 = _ext(pid, title="C")
+    run(lambda: N.update_item(pid, f1, N.ItemIn(section="thesis", text="Margin expanded", nature="fact", evidence_ids=[e3]), owner=O))
+    it = next(i for i in run(lambda: N.get_project(pid, owner=O))["items"] if i["id"] == f1)
+    assert it["nature"] == "fact" and it["review_reason"] is None
+    assert err(lambda: N.add_item(pid, N.ItemIn(section="thesis", text="x", nature="evidence_review"), owner=O)).status_code == 422
+
+
+def test_documented_relationship_and_quant_integrity_on_source_removal():
+    a, b = ent("private_company", "Integrity A"), ent("private_company", "Integrity B")
+    src = [S.SourceRef(ref_type="external", title="Annual report", classification="primary")]
+    q = [S.Quant(metric="revenue_exposure", value=30.0, unit="%", denominator="A revenue", period="FY2025", basis="evidence", source_index=0)]
+    rid = run(lambda: S.create_rel(S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented", sources=src, quantitative=q), owner=O))["id"]
+    r = run(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented", quantitative=q, remove_sources=[0]), owner=O))
+    rel = run(lambda: S.get_rel(rid, owner=O))
+    assert r["status"] == "evidence_review" and rel["sources"] == [] and rel["quantitative"][0]["needs_review"] and rel["quantitative"][0]["value"] == 30.0
+    assert rel["history"][-1]["removed_sources"] == ["Annual report"]
+    assert err(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented"), owner=O)).status_code == 422
+    run(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d2", status="documented", sources=src), owner=O))
+    assert run(lambda: S.get_rel(rid, owner=O))["status"] == "documented"
+
+
+def test_entity_and_risk_editing_and_graph_source_filter():
+    a = ent("private_company", "Edit A")
+    b = ent("region", "Edit Region")
+    assert err(lambda: S.update_entity(a, S.EntityIn(kind="private_company", name="Edit Region"), owner=O)).status_code == 409
+    run(lambda: S.update_entity(a, S.EntityIn(kind="private_company", name="Edit A2", description="desc"), owner=O))
+    run(lambda: S.create_rel(S.RelationshipIn(source_id=a, target_id=b, type="company_to_manufacturing_region", description="x"), owner=O))
+    assert run(lambda: S.graph(a, source_class="primary", owner=O))["edges"] == []
+    assert len(run(lambda: S.graph(a, owner=O))["edges"]) == 1
+    rk = run(lambda: S.create_risk(S.RiskIn(entity_id=a, category="geographic_concentration", description="v1"), owner=O))["id"]
+    run(lambda: S.update_risk(rk, S.RiskIn(entity_id=a, category="geographic_concentration", description="v2", assessment="owner view"), owner=O))
+    assert run(lambda: S.entity_rels(a, owner=O))["risks"][0]["description"] == "v2"
+    assert err(lambda: S.update_risk(rk, S.RiskIn(entity_id=b, category="geographic_concentration", description="v3"), owner=O)).status_code == 422

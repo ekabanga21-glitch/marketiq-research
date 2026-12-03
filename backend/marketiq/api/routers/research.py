@@ -358,14 +358,15 @@ class Position(BaseModel):
 
 
 # Portfolio eligibility allowlist: (id prefix, kind) pairs with a supported price-return methodology. Everything else is rejected.
-PORTFOLIO_ELIGIBLE = {("eq:", "equity"), ("oth:", "equity"), ("etf:", "etf"), ("idx:", "index")}
+PORTFOLIO_ELIGIBLE = {("eq:", "equity"), ("etf:", "etf"), ("idx:", "index")}  # generic "other" (oth:) directory classes are never eligible
 
 
 def kind_issue(inst: dict) -> Optional[str]:
     prefix = inst["id"].split(":", 1)[0] + ":"
     if (prefix, inst.get("kind")) in PORTFOLIO_ELIGIBLE:
         return None
-    what = "a spot commodity price" if inst.get("kind") == "commodity" else f"a {inst.get('kind') or 'unknown'} series"
+    what = ("a spot commodity price" if inst.get("kind") == "commodity" else "an unidentified 'other' directory security type" if prefix == "oth:"
+            else f"a {inst.get('kind') or 'unknown'} series")
     return (f"{inst['name']} is {what}, not a supported security price — it cannot be a portfolio holding or performance benchmark "
             f"(supported: equities, ETFs incl. commodity ETFs, index exposure).")
 
