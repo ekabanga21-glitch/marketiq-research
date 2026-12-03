@@ -11,7 +11,9 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 import { errorMessage } from "@/lib/api";
 import { formatNumber, formatTimestamp } from "@/lib/format";
 import { HistoryChart } from "@/features/markets/HistoryChart";
+import { Link } from "react-router-dom";
 import { Tabs } from "@/features/markets/MarketsPage";
+import { AddToResearch } from "@/features/notebook/AddToResearch";
 import { Financials, RatiosTable, ValuationTable } from "@/features/research/FinancialTables";
 
 const big = (v, locale) => (v == null ? "—" : typeof v === "string" ? v : Math.abs(v) >= 1e9 ? `${formatNumber(v / 1e9, locale, 2)}B` : Math.abs(v) >= 1e6 ? `${formatNumber(v / 1e6, locale, 2)}M` : formatNumber(v, locale, 2));
@@ -106,7 +108,9 @@ export function AssetProfile({ id }) {
           <p className="mq-num text-sm" data-testid="asset-price">{m.quote ? `${formatNumber(m.quote.price, locale, 2)} ${i.currency} · intraday (Finnhub, ${formatTimestamp(m.quote.as_of, timeZone, locale)})` : m.value != null ? `${formatNumber(m.value, locale, 2)} · close ${m.last_date} (${m.source})` : "No stored price"} <DataBadge status={m.quote ? "delayed" : m.status} testId="asset-price-status" /></p>
           <p className="text-[10px] text-mq-muted">Last refreshed {r.refreshed_at ? formatTimestamp(r.refreshed_at, timeZone, locale) : "never"} · in watchlists: {data.watchlists.map((w) => w.name).join(", ") || "none"}</p>
         </div>
-        <div className="flex flex-wrap gap-2"><AddToWatchlist id={id} />
+        <div className="flex flex-wrap items-center gap-2"><AddToWatchlist id={id} />
+          <AddToResearch refType="asset" refId={id} label="Add asset to research" testId="asset-research" />
+          {m.last_date && <AddToResearch refType="market" refId={`${id}|${m.last_date}`} label="Add latest close" testId="asset-close-research" />}
           <Button size="sm" className="h-8 text-xs" onClick={refresh} disabled={busy} data-testid="asset-refresh"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />{busy ? "Loading…" : r.refreshed_at ? "Refresh data" : "Load data"}</Button></div>
       </div>
       <Tabs tabs={tabs} value={tab} onChange={setTab} testId="asset-tab" />
@@ -139,6 +143,7 @@ export function AssetProfile({ id }) {
         )}
         {tab === "news" && (data.news.length ? <ul className="space-y-1 text-xs" data-testid="asset-news">{data.news.map((a) => <li key={a.id}><a href={a.url} target="_blank" rel="noopener noreferrer" className="hover:text-mq-accent">{a.headline}</a> <span className="text-[10px] text-mq-muted">{a.publisher} · {formatTimestamp(a.published_at, timeZone, locale)}</span></li>)}</ul>
           : <p className="text-xs text-mq-muted">No stored news tagged with {i.symbol}. Company news is collected for watchlist equities every 3 hours.</p>)}
+        {tab === "filings" && <Link to={`/filings?id=${id}`} className="mb-2 inline-block text-xs text-mq-accent" data-testid="asset-open-filings">Open filing reader and search</Link>}
         {tab === "filings" && (r.filings?.length ? <table className="w-full text-xs" data-testid="asset-filings"><tbody>{r.filings.map((f) => <tr key={f.accession} className="border-t border-mq-line/60"><td className="py-1">{f.form}</td><td className="mq-num">filed {f.filed}</td><td className="mq-num">period {f.report_date || "—"}</td><td><a href={f.url} target="_blank" rel="noopener noreferrer" className="text-mq-accent">SEC document</a></td></tr>)}</tbody></table>
           : <p className="text-xs text-mq-muted">No SEC filings cached (non-SEC issuer or not loaded).</p>)}
         {tab === "notes" && <Assumptions id={id} rows={data.assumptions} />}

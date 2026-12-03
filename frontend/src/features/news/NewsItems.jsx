@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/api";
 import { formatTimestamp } from "@/lib/format";
 import { QUALITY, RELATION, pretty } from "@/features/news/quality";
 import { EventAnalysis } from "@/features/news/EventAnalysis";
+import { AddToResearch } from "@/features/notebook/AddToResearch";
 
 export function ArticleCard({ a, compact = false }) {
   const { api, timeZone, locale } = useWorkspace();
@@ -38,6 +39,7 @@ export function ArticleCard({ a, compact = false }) {
       </p>
       {!compact && <ul className="mt-1 text-[11px] text-mq-muted">{a.quality_reasons.map((r) => <li key={r}>– {r}</li>)}</ul>}
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <AddToResearch refType="news_article" refId={a.id} testId={`article-research-${a.id}`} />
         <button type="button" onClick={() => patch({ bookmarked: !a.bookmarked })} className="inline-flex items-center gap-1 text-[11px] text-mq-muted hover:text-mq-text" data-testid={`article-bookmark-${a.id}`}>
           {a.bookmarked ? <BookmarkCheck className="h-3.5 w-3.5 text-mq-accent" /> : <Bookmark className="h-3.5 w-3.5" />}{a.bookmarked ? "Saved" : "Save"}
         </button>
@@ -71,6 +73,7 @@ export function EventSheet({ eventId, onClose }) {
             <p className="mq-num text-[11px] text-mq-muted">
               {data.event.article_count} source report(s) · {data.event.publishers.join(", ")} · first {formatTimestamp(data.event.first_published_at, timeZone, locale)}
             </p>
+            <AddToResearch refType="news_event" refId={data.event.id} label="Add event to research" testId="event-research" />
             <EventAnalysis event={data.event} analysis={data.analysis} sourceIndex={sourceIndex} />
             <p className="mq-eyebrow">Sources ({data.articles.length}) — rule-based classification shown per source; your overrides take precedence over AI and rules</p>
             <div data-testid="news-event-sources">{data.articles.map((a) => <ArticleCard key={a.id} a={a} />)}</div>

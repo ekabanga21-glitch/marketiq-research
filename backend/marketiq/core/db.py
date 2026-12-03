@@ -41,7 +41,8 @@ class SandboxBlocked(Exception):
 
 def assert_external_allowed() -> None:
     """Every outbound provider/AI request passes here; the preview QA sandbox may only use cached data."""
-    if _active.get() is not None:
+    t = _active.get()
+    if t is not None and t.name == sandbox_db.name:
         raise SandboxBlocked("External provider requests are disabled for the preview QA sandbox identity")
 
 INDEXES: dict[str, list[IndexModel]] = {
@@ -67,6 +68,17 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("headline", TEXT), ("description", TEXT), ("publisher", TEXT)], name="article_text"),
     ],
     "news_events": [IndexModel([("last_published_at", DESCENDING)], name="last_published_desc"), IndexModel([("quality", ASCENDING)], name="quality")],
+    "research_projects": [IndexModel([("deleted_at", ASCENDING), ("status", ASCENDING), ("updated_at", DESCENDING)], name="proj_list")],
+    "research_items": [IndexModel([("project_id", ASCENDING), ("created_at", ASCENDING)], name="item_proj")],
+    "research_evidence": [IndexModel([("project_id", ASCENDING), ("created_at", DESCENDING)], name="ev_proj")],
+    "research_activity": [IndexModel([("project_id", ASCENDING), ("at", DESCENDING)], name="act_proj")],
+    "research_outputs": [IndexModel([("project_id", ASCENDING), ("updated_at", DESCENDING)], name="out_proj")],
+    "research_ai_drafts": [IndexModel([("project_id", ASCENDING), ("created_at", DESCENDING)], name="draft_proj")],
+    "sec_filings": [IndexModel([("instrument_id", ASCENDING), ("filed", DESCENDING)], name="filing_inst")],
+    "filing_documents": [IndexModel([("accession", ASCENDING)], name="doc_acc")],
+    "sc_entities": [IndexModel([("norm", ASCENDING)], name="ent_norm"), IndexModel([("instrument_id", ASCENDING)], name="ent_inst")],
+    "sc_relationships": [IndexModel([("source_id", ASCENDING)], name="rel_src"), IndexModel([("target_id", ASCENDING)], name="rel_tgt")],
+    "sc_risks": [IndexModel([("entity_id", ASCENDING)], name="risk_ent")],
     "price_history": [IndexModel([("instrument_id", ASCENDING), ("date", ASCENDING)], name="inst_date", unique=True)],
     "econ_observations": [IndexModel([("series_id", ASCENDING), ("date", ASCENDING)], name="series_date", unique=True),
                           IndexModel([("series_id", ASCENDING), ("realtime_start", ASCENDING)], name="series_rt")],

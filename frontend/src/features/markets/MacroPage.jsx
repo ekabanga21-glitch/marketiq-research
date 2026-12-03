@@ -8,6 +8,7 @@ import { formatNumber, formatTimestamp } from "@/lib/format";
 import { LineSeries } from "@/features/markets/HistoryChart";
 import { CollectButton, PageHead, Tabs } from "@/features/markets/MarketsPage";
 import { YieldsPanel } from "@/features/markets/YieldsPanel";
+import { AddToResearch } from "@/features/notebook/AddToResearch";
 import { ForecastsPanel } from "@/features/markets/ForecastsPanel";
 
 function Pick({ value, onChange, options, all, testId }) {
@@ -59,7 +60,8 @@ function Indicators() {
               <tbody>{data.items.map((r) => (
                 <tr key={r.id} onClick={() => setSel(r.id)} className={`cursor-pointer border-b border-mq-line/60 hover:bg-mq-hover ${sel === r.id ? "bg-mq-accent/10" : ""}`} data-testid={`macro-row-${r.id}`}>
                   <td className="py-1.5"><span className="text-mq-text">{r.label}</span><span className="block text-[10px] text-mq-muted">{r.country} · {r.category_label} · {r.units_short || "?"} · {r.frequency_short} · {r.seasonal_adjustment || ""}</span></td>
-                  <td className="mq-num text-right">{fmt(r.latest?.value)}<span className="block text-[10px] text-mq-muted">{r.latest?.date}</span></td>
+                  <td className="mq-num text-right">{fmt(r.latest?.value)}<span className="block text-[10px] text-mq-muted">{r.latest?.date}</span>
+                    {r.latest && <span onClick={(e) => e.stopPropagation()} role="presentation"><AddToResearch refType="econ" refId={`${r.id}|${r.latest.date}`} label="Research" testId={`macro-research-${r.id}`} /></span>}</td>
                   <td className="mq-num text-right">{fmt(r.previous?.value)}<span className="block text-[10px] text-mq-muted">{r.previous?.date}</span></td>
                   <td className="mq-num text-right" title="Same units as the series">{fmt(r.change)}</td>
                   <td className="mq-num text-right">{r.yoy ? `${formatNumber(r.yoy.pct, locale, 1)}%` : "—"}</td>

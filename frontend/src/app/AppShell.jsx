@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Sidebar } from "@/app/Sidebar";
 import { TopBar } from "@/app/TopBar";
 import { MarketHoursStrip } from "@/app/MarketHoursStrip";
@@ -21,8 +21,15 @@ import CalendarPage from "@/features/markets/CalendarPage";
 import AssetExplorerPage from "@/features/research/AssetExplorerPage";
 import WatchlistsPage from "@/features/research/WatchlistsPage";
 import PortfoliosPage from "@/features/research/PortfoliosPage";
+import ResearchWorkspacePage from "@/features/notebook/ResearchWorkspacePage";
+import FilingsPage from "@/features/filings/FilingsPage";
+import SupplyChainPage from "@/features/supply/SupplyChainPage";
 
-const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/assets": AssetExplorerPage, "/watchlists": WatchlistsPage, "/portfolios": PortfoliosPage, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
+function AssistantRedirect() {
+  return <Navigate to="/notebook" replace />;
+}
+
+const BUILT = { "/news": NewsCenterPage, "/themes": ThemesPage, "/markets": MarketsPage, "/sectors": SectorsPage, "/macro": MacroPage, "/calendar": CalendarPage, "/assets": AssetExplorerPage, "/watchlists": WatchlistsPage, "/portfolios": PortfoliosPage, "/notebook": ResearchWorkspacePage, "/supply-chains": SupplyChainPage, "/assistant": AssistantRedirect, "/data-sources": DataSourcesPage, "/usage": ApiUsagePage, "/settings": SettingsPage };
 
 export default function AppShell() {
   const { prefs, savePreferences } = useWorkspace();
@@ -59,6 +66,7 @@ export default function AppShell() {
                 const Page = BUILT[item.path];
                 return <Route key={item.key} path={item.path.slice(1)} element={Page ? <Page /> : <ScheduledPage item={item} />} />;
               })}
+              <Route path="filings" element={<FilingsPage />} />
               <Route path="*" element={<ScheduledPage notFound />} />
             </Routes>
           </main>
