@@ -1,5 +1,6 @@
 """Model-independent AI execution: approval gate, cache, budget reservation, validation and usage reconciliation."""
 import hashlib
+import os
 import json
 from datetime import timedelta
 
@@ -48,6 +49,8 @@ async def ai_spend(database, since) -> tuple[float, float]:
 
 async def availability(database) -> tuple[bool, str]:
     s = await get_ai_settings(database)
+    if os.environ.get("AI_LIVE_VALIDATION_AUTHORIZED") != "true":  # release gate: AI stays off until the owner authorizes live validation
+        return False, "AI disabled pending owner-authorized live validation"
     if not env_configured("OPENAI_API_KEY"):
         return False, "OpenAI API key not configured"
     if not s["approved"]:

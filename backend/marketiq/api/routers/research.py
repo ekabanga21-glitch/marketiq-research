@@ -43,7 +43,7 @@ def as_instrument(m: dict) -> dict:
     return {"id": m["_id"], "name": m["name"], "group": m["asset_class"], "kind": "etf" if m["asset_class"] == "etf" else "equity", "unit": f"{m.get('currency') or 'Unknown currency'} per share",
             "currency": m.get("currency") or None, "country": m.get("country"), "history": ("alpha_vantage", m["ticker"]), "quote": ("finnhub", m["ticker"]),
             "proxy_for": None, "exchange": m.get("exchange"), "symbol": m["ticker"], "base_currency": None, "quote_currency": None, "sector": m.get("sector"),
-            "note": "Alpha Vantage daily close (unadjusted, ~100 trading days on the free plan)", "adjustment": "Unadjusted — price return only", "priority": 9}
+            "directory": True, "security_type": m.get("security_type") or None, "note": "Alpha Vantage daily close (unadjusted, ~100 trading days on the free plan)", "adjustment": "Unadjusted — price return only", "priority": 9}
 
 
 async def resolve(inst_id: str) -> dict:
@@ -361,14 +361,28 @@ class Position(BaseModel):
 PORTFOLIO_ELIGIBLE = {("eq:", "equity"), ("etf:", "etf"), ("idx:", "index")}  # generic "other" (oth:) directory classes are never eligible
 
 
+# Directory records must carry a positively identified security type (Finnhub classification); missing, generic or other types are rejected.
+VERIFIED_TYPES = {"eq:": {"Common Stock", "ADR", "REIT"}, "etf:": {"ETP"}}
+
+
 def kind_issue(inst: dict) -> Optional[str]:
     prefix = inst["id"].split(":", 1)[0] + ":"
+    if inst.get("directory") and (prefix, inst.get("kind")) in PORTFOLIO_ELIGIBLE and inst.get("security_type") not in VERIFIED_TYPES.get(prefix, ()):
+        return (f"{inst['name']} has {'no verified security type' if not inst.get('security_type') else 'security type ' + repr(inst['security_type'])} in the instrument "
+                f"directory; only positively identified common stocks, ADRs, REITs and ETPs can be portfolio holdings or benchmarks.")
     if (prefix, inst.get("kind")) in PORTFOLIO_ELIGIBLE:
         return None
     what = ("a spot commodity price" if inst.get("kind") == "commodity" else "an unidentified 'other' directory security type" if prefix == "oth:"
             else f"a {inst.get('kind') or 'unknown'} series")
     return (f"{inst['name']} is {what}, not a supported security price — it cannot be a portfolio holding or performance benchmark "
             f"(supported: equities, ETFs incl. commodity ETFs, index exposure).")
+
+
+def nyse_issue(insts: list[dict]) -> Optional[str]:
+    """Daily risk uses the NYSE session calendar, so every series must trade on US sessions: directory and catalog ETFs are US-listed; catalog indices only if US."""
+    bad = [i["name"] for i in insts if not (i.get("directory") or i["id"].startswith("etf:") or i.get("country") == "United States")]
+    return (f"Daily risk metrics unavailable: {', '.join(bad)} trade(s) on non-US exchange sessions and no verified calendar for them is available; "
+            "NYSE sessions are not applied to other markets.") if bad else None
 
 
 def currency_issue(inst: dict, base: str) -> Optional[str]:
@@ -525,7 +539,8 @@ async def portfolio_analytics(pid: str, owner: dict = Depends(require_owner)):
     rf_daily = sum(v for _, v in rf) / len(rf) / 100 / 252 if rf else None
     out["performance"] = {"type": "Hypothetical buy-and-hold simulation (no rebalancing, cash held at constant nominal value)", "start": bh["start"], "end": bh["end"],
                           "dates": bh["dates"], "values": bh["values"], "benchmark_values": bench_vals,
-                          "risk": an.risk_metrics(bh["values"], bench_vals, rf_daily, dates=bh["dates"]),
+                          "risk": an.risk_metrics(bh["values"], bench_vals, rf_daily, dates=bh["dates"],
+                                                  calendar_issue=nyse_issue(list(insts.values()) + ([bi] if bench_vals else []))),
                           "method": "Price returns (not total returns) on dates where every position has an observation (no fill). Risk uses only returns between "
                                     "consecutive sessions; annualization √252; Sharpe uses the average 3-month Treasury yield /252. Not actual realized performance.",
                           "benchmark_note": bench_note, "data_notes": out["data_notes"]}

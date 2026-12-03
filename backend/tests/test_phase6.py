@@ -46,7 +46,7 @@ def clean():
     LOOP.run_until_complete(DB.client.drop_database(DB.name))
     now = utcnow()
     LOOP.run_until_complete(DB.instrument_master.insert_one({"_id": "eq:aapl.us", "name": "Fixture Apple", "asset_class": "equity", "ticker": "AAPL",
-                                                             "currency": "USD", "exchange": "Nasdaq", "cik": 320193}))
+                                                             "currency": "USD", "exchange": "Nasdaq", "cik": 320193, "security_type": "Common Stock"}))
     for pid_ in ("openai", "sec_edgar"):
         LOOP.run_until_complete(DB.provider_configs.insert_one({"provider_id": pid_, "enabled": True}))
     LOOP.run_until_complete(DB.news_articles.insert_one({"_id": __import__("bson").ObjectId("6b0000000000000000000001"), "headline": "Fixture: Chipmaker X raises guidance",
@@ -240,6 +240,7 @@ RAW = {"research_question": "q", "factual_findings": [{"statement": "Guidance ra
 
 def test_ai_context_citations_draft_accept_mocked(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-not-used")
+    monkeypatch.setenv("AI_LIVE_VALIDATION_AUTHORIZED", "true")  # mocked client only
     _approve()
     pid = project()
     eid = run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="news_article", ref_id="6b0000000000000000000001"), owner=O))["id"]
@@ -259,6 +260,7 @@ def test_ai_context_citations_draft_accept_mocked(monkeypatch):
 
 def test_ai_budget_and_unapproved_states(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-not-used")
+    monkeypatch.setenv("AI_LIVE_VALIDATION_AUTHORIZED", "true")  # mocked client only
     pid = project()
     eid = run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="news_article", ref_id="6b0000000000000000000001"), owner=O))["id"]
     fake = FakeClient(RAW)

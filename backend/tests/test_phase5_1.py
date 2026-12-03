@@ -322,7 +322,7 @@ def test_portfolio_eligibility_allowlist():
         assert kind_issue(M[i]), i
     gold = [i for i in M if i.startswith("cmd:") and "gold" in i]
     assert all(kind_issue(M[g]) for g in gold)
-    gld = as_instrument({"_id": "etf:gld.us", "name": "SPDR Gold Shares", "asset_class": "etf", "ticker": "GLD", "currency": "USD"})
+    gld = as_instrument({"_id": "etf:gld.us", "name": "SPDR Gold Shares", "asset_class": "etf", "ticker": "GLD", "currency": "USD", "security_type": "ETP"})
     assert kind_issue(gld) is None  # commodity ETF is an investable security
     assert kind_issue({"id": "new:x", "name": "X", "kind": "mystery"}) and kind_issue({"id": "idx:x", "name": "X", "kind": None})
 
@@ -351,4 +351,29 @@ def test_verified_sessions_vs_ambiguous_gaps():
 def test_other_directory_type_rejected():
     from marketiq.api.routers.research import kind_issue
     assert "other" in kind_issue({"id": "oth:x.us", "name": "X", "kind": "equity"})
-    assert kind_issue({"id": "eq:x.us", "name": "X", "kind": "equity"}) is None
+    assert kind_issue({"id": "eq:x.us", "name": "X", "kind": "equity", "directory": True, "security_type": "Common Stock"}) is None
+
+
+def test_directory_security_type_must_be_verified():
+    from marketiq.api.routers.research import as_instrument, kind_issue
+    base = {"name": "X", "asset_class": "equity", "ticker": "X", "currency": "USD", "country": "United States"}
+    assert kind_issue(as_instrument({"_id": "eq:x.us", **base, "security_type": "Common Stock"})) is None
+    assert kind_issue(as_instrument({"_id": "eq:x.us", **base, "security_type": "ADR"})) is None
+    assert kind_issue(as_instrument({"_id": "etf:x.us", **base, "asset_class": "etf", "security_type": "ETP"})) is None
+    for t in (None, "", "Equity WRT", "Right", "Unit", "PUBLIC", "Preference"):  # missing, unknown, generic or unsupported
+        assert "security type" in kind_issue(as_instrument({"_id": "eq:x.us", **base, "security_type": t}))
+    assert kind_issue(as_instrument({"_id": "etf:x.us", **base, "asset_class": "etf"}))  # ETF label alone is not verification
+    from marketiq.markets.catalog import INSTRUMENT_MAP
+    assert kind_issue(INSTRUMENT_MAP["idx:spx"]) is None and kind_issue(INSTRUMENT_MAP["etf:spy.us"]) is None  # curated catalog unchanged
+
+
+def test_non_us_sessions_suppress_daily_risk():
+    from marketiq.api.routers.research import nyse_issue
+    from marketiq.markets.catalog import INSTRUMENTS, INSTRUMENT_MAP
+    dax = next(i for i in INSTRUMENTS if i["kind"] == "index" and i.get("country") == "Germany")
+    assert nyse_issue([INSTRUMENT_MAP["idx:spx"], INSTRUMENT_MAP["etf:spy.us"]]) is None
+    note = nyse_issue([INSTRUMENT_MAP["idx:spx"], dax])
+    assert dax["name"] in note
+    m = an.risk_metrics([100 + i for i in range(80)], [100 + i for i in range(80)], 0.0001, calendar_issue=note)
+    assert m["annualized_volatility_pct"] is None and "beta" not in m and "sharpe" not in m and "tracking_error_pct" not in m
+    assert m["cumulative_return_pct"] == pytest.approx(79.0) and "non-US" in m["risk_note"]

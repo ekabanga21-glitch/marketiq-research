@@ -47,6 +47,7 @@ def _transport(outputs, calls, status=200):
 
 async def _setup(db, monkeypatch, approve=True):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
+    monkeypatch.setenv("AI_LIVE_VALIDATION_AUTHORIZED", "true")  # mocked client only
     await ensure_indexes(db)
     await run_migrations(db)
     if approve:

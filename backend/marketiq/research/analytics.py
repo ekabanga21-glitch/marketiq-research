@@ -199,9 +199,14 @@ def consecutive_sessions(dates: list[str], mic: str = "XNYS") -> list[bool] | No
 MIN_RETURNS = 59
 
 
-def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252, dates=None):
+def risk_metrics(port_vals, bench_vals, rf_daily: float | None, periods_per_year=252, dates=None, calendar_issue: str | None = None):
     out = {"observations": len(port_vals), "max_drawdown_pct": max_drawdown(port_vals), "cumulative_return_pct": (port_vals[-1] / port_vals[0] - 1) * 100,
            "annualized_volatility_pct": None}
+    if calendar_issue:  # volatility, beta, Sharpe, tracking error and information ratio all depend on verified daily sessions
+        out["risk_note"] = calendar_issue + " Period price return and drawdown remain shown."
+        if bench_vals:
+            out["benchmark_return_pct"] = (bench_vals[-1] / bench_vals[0] - 1) * 100
+        return out
     adj = consecutive_sessions(dates) if dates else None
     ok = [i for i in range(1, len(port_vals)) if adj and adj[i]] if dates else list(range(1, len(port_vals)))
     if len(ok) < MIN_RETURNS or len(ok) < 0.95 * (len(port_vals) - 1):

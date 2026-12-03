@@ -197,3 +197,11 @@ def test_rule_validation_and_no_provider_request_for_unknown_instrument():
     from fastapi import HTTPException
     with pytest.raises(HTTPException):
         run(lambda: R.create_rule(R.RuleIn(name="x", type="price", params={"instrument_id": "eq:none.us", "mode": "above", "threshold": 1}), owner=O))
+
+
+def test_ai_disabled_by_release_gate(monkeypatch):
+    from marketiq.ai.engine import availability
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
+    monkeypatch.delenv("AI_LIVE_VALIDATION_AUTHORIZED", raising=False)
+    ok, why = run(lambda: availability(DB))
+    assert not ok and "live validation" in why
