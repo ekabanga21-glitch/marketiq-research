@@ -390,3 +390,16 @@ def test_suspended_relationship_propagates_to_research_and_markdown():
     assert data["evidence"][0]["classification"] == "unverified" and next(i for i in data["items"] if i["id"] == it)["nature"] == "evidence_review"
     out = run(lambda: N.create_output("company_note", pid, owner=O))["id"]
     assert "Records requiring evidence review" in run(lambda: _md(out)) and "B depends on A" in run(lambda: _md(out))
+
+
+def test_archiving_documented_relationship_suspends_dependent_facts():
+    a, b = ent("private_company", "Arch A"), ent("private_company", "Arch B")
+    src = [S.SourceRef(ref_type="external", title="10-K note", classification="primary")]
+    rid = run(lambda: S.create_rel(S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented", sources=src), owner=O))["id"]
+    pid = project()
+    ev = run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="supply_relation", ref_id=rid, classification="secondary"), owner=O))["id"]
+    it = run(lambda: N.add_item(pid, N.ItemIn(section="thesis", text="B buys from A", nature="fact", evidence_ids=[ev]), owner=O))["id"]
+    run(lambda: S.review_rel(rid, archived=True, owner=O))
+    data = run(lambda: N.get_project(pid, owner=O))
+    assert data["evidence"][0]["classification"] == "unverified"
+    assert next(i for i in data["items"] if i["id"] == it)["nature"] == "evidence_review"

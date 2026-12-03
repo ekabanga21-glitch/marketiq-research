@@ -205,3 +205,10 @@ def test_ai_disabled_by_release_gate(monkeypatch):
     monkeypatch.delenv("AI_LIVE_VALIDATION_AUTHORIZED", raising=False)
     ok, why = run(lambda: availability(DB))
     assert not ok and "live validation" in why
+
+
+def test_price_alert_skips_invalid_latest_close():
+    rule("price", {"instrument_id": EQ["id"], "mode": "above", "threshold": 1})
+    prices(EQ["id"], [100, 110, -5])  # latest stored close is invalid; earlier valid close must not be alerted as current
+    assert run(lambda: A.evaluate_alerts(DB))["created"] == 0
+    assert "invalid" in run(lambda: DB.alert_rules.find_one())["state"]["note"]

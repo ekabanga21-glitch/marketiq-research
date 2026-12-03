@@ -377,3 +377,10 @@ def test_non_us_sessions_suppress_daily_risk():
     m = an.risk_metrics([100 + i for i in range(80)], [100 + i for i in range(80)], 0.0001, calendar_issue=note)
     assert m["annualized_volatility_pct"] is None and "beta" not in m and "sharpe" not in m and "tracking_error_pct" not in m
     assert m["cumulative_return_pct"] == pytest.approx(79.0) and "non-US" in m["risk_note"]
+
+
+def test_directory_venue_must_be_verified_us_session():
+    from marketiq.api.routers.research import as_instrument, nyse_issue
+    base = {"_id": "eq:x.us", "name": "X", "asset_class": "equity", "ticker": "X", "currency": "USD", "security_type": "Common Stock"}
+    assert nyse_issue([as_instrument({**base, "mic": "XNAS"})]) is None
+    assert nyse_issue([as_instrument({**base, "mic": "OOTC"})]) and nyse_issue([as_instrument(base)])  # OTC / unknown venue

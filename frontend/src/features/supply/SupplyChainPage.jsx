@@ -64,7 +64,7 @@ function NewRelationship({ focal, entities, done, initial = null, onCancel }) {
   const [q, setQ] = useState({ use: false, metric: "revenue_exposure", value: "", unit: "%", denominator: "", period: "", basis: "owner_assumption" });
   const save = async () => {
     const sources = src.ref_type === "none" ? [] : [src.ref_type === "external" ? { ref_type: "external", title: src.title, url: src.url, excerpt: src.excerpt, classification: src.classification } : { ref_type: src.ref_type, ref_id: src.ref_id }];
-    const quantitative = q.use ? [{ metric: q.metric, value: Number(q.value), unit: q.unit, denominator: q.denominator, period: q.period, basis: q.basis, ...(q.basis === "evidence" ? { source_index: initial ? initial.sources.length - remove.length : 0 } : {}) }] : [];
+    const quantitative = q.use ? [{ metric: q.metric, value: Number(q.value), unit: q.unit, denominator: q.denominator, period: q.period, basis: q.basis, ...(q.basis === "evidence" ? { source_index: initial ? initial.sources.length : 0 } : {}) }] : [];
     const body = { source_id: f.outgoing ? focal : f.other, target_id: f.outgoing ? f.other : focal, type: f.type, status: f.status, description: f.description, effective_date: f.effective_date || null, sources,
       quantitative: initial ? [...initial.quantitative.filter((x) => !x.needs_review).map(({ label: _l, needs_review: _n, ...x }) => x), ...quantitative] : quantitative, ...(initial ? { remove_sources: remove } : {}) };
     setBusy(true);

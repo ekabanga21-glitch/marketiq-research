@@ -43,7 +43,7 @@ def as_instrument(m: dict) -> dict:
     return {"id": m["_id"], "name": m["name"], "group": m["asset_class"], "kind": "etf" if m["asset_class"] == "etf" else "equity", "unit": f"{m.get('currency') or 'Unknown currency'} per share",
             "currency": m.get("currency") or None, "country": m.get("country"), "history": ("alpha_vantage", m["ticker"]), "quote": ("finnhub", m["ticker"]),
             "proxy_for": None, "exchange": m.get("exchange"), "symbol": m["ticker"], "base_currency": None, "quote_currency": None, "sector": m.get("sector"),
-            "directory": True, "security_type": m.get("security_type") or None, "note": "Alpha Vantage daily close (unadjusted, ~100 trading days on the free plan)", "adjustment": "Unadjusted — price return only", "priority": 9}
+            "directory": True, "security_type": m.get("security_type") or None, "mic": m.get("mic"), "note": "Alpha Vantage daily close (unadjusted, ~100 trading days on the free plan)", "adjustment": "Unadjusted — price return only", "priority": 9}
 
 
 async def resolve(inst_id: str) -> dict:
@@ -378,9 +378,12 @@ def kind_issue(inst: dict) -> Optional[str]:
             f"(supported: equities, ETFs incl. commodity ETFs, index exposure).")
 
 
+US_MICS = {"XNYS", "XNAS", "ARCX", "BATS", "XASE", "IEXG"}  # NYSE-session venues; OTC and unknown venues are not verified
+
+
 def nyse_issue(insts: list[dict]) -> Optional[str]:
     """Daily risk uses the NYSE session calendar, so every series must trade on US sessions: directory and catalog ETFs are US-listed; catalog indices only if US."""
-    bad = [i["name"] for i in insts if not (i.get("directory") or i["id"].startswith("etf:") or i.get("country") == "United States")]
+    bad = [i["name"] for i in insts if not ((i["mic"] in US_MICS) if i.get("directory") else (i["id"].startswith("etf:") or i.get("country") == "United States"))]
     return (f"Daily risk metrics unavailable: {', '.join(bad)} trade(s) on non-US exchange sessions and no verified calendar for them is available; "
             "NYSE sessions are not applied to other markets.") if bad else None
 

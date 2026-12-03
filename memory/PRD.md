@@ -108,3 +108,6 @@ Done: revalidate_facts, rel evidence_review, oth: reject, XNYS sessions, edits, 
 - Briefings (automation.py build_briefing/to_markdown; /api/briefings*), alerts (alert_rules, alerts with dedupe_key; /api/alerts, /api/alert-rules, /api/automation/*), shared cron `automation` -> /api/jobs/automation (owner_db, job_locks lock). Frontend /briefings, /alerts, Overview daily_briefing widget.
 - Tests: tests/test_phase7.py (11). Full suite 138; intermittent Phase 6 test flake under xdist logged in ROADMAP backlog.
 - Deferred: theme/consensus/supply-disruption alerts, quiet hours, earnings reminders.
+
+## 2026-12-03 — Phase 8 checkpoint (v0.5.1 retained)
+Fixed: VERIFIED_TYPES, nyse_issue+US_MICS, archive demotion, quant index, price alert invalid guard, AI_LIVE_VALIDATION_AUTHORIZED gate, flaky test root cause = mongod fd limit (prlimit runtime). 144 tests. Open HIGH: R-BUG-281/282/291/297/264. Docs: PHASE8_COMPLETION_REPORT, RELEASE_READINESS, OPERATING_GUIDE, KNOWN_LIMITATIONS, PROVIDER_LICENSING.

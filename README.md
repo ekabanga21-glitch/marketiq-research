@@ -3,7 +3,7 @@
 Private, single-owner financial intelligence and investment research terminal.
 Informational research use only — not investment advice, no brokerage connectivity, no trade execution.
 
-**Current phase:** Phase 7 implemented (briefings, alerts, scheduling) — see `docs/PHASE7_COMPLETION_REPORT.md`. Phase 6 acceptance still pending. **Accepted release version remains v0.5.1**; not production-ready while Phase 6 critical defects remain.
+**Current phase:** Phase 8 checkpoint — v1.0.0 NOT prepared (5 HIGH defects open; see `docs/RELEASE_READINESS.md`, `docs/OPERATING_GUIDE.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/PROVIDER_LICENSING.md`). Previously: Phase 7 implemented (briefings, alerts, scheduling) — see `docs/PHASE7_COMPLETION_REPORT.md`. Phase 6 acceptance still pending. **Accepted release version remains v0.5.1**; not production-ready while Phase 6 critical defects remain.
 
 ## Stack
 - Frontend: React 19 (CRA + craco), Tailwind, shadcn/ui, TanStack Query, Recharts, dnd-kit — `/app/frontend`

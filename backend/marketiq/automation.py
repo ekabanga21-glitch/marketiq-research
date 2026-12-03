@@ -195,6 +195,12 @@ async def _price_rule(db, rule: dict) -> int:
         await db.alert_rules.update_one({"_id": rule["_id"]}, {"$set": {"state.note": state["note"], "state.checked_at": state["checked_at"]}})
         return 0
     last_d, last_v = s[-1]
+    raw = await db.price_history.find_one({"instrument_id": iid}, {"date": 1}, sort=[("date", -1)])
+    issue = ("Latest stored observation is invalid; not evaluated." if raw and raw["date"] > last_d else
+             "Unverified price discontinuity in recent history; not evaluated." if any("discontinuity" in n for n in s.notes) else None)
+    if issue:
+        await db.alert_rules.update_one({"_id": rule["_id"]}, {"$set": {"state.note": issue, "state.checked_at": state["checked_at"]}})
+        return 0
     if p["mode"] == "pct_change_1d":
         ch = calc.change(s, "1D", (inst or {}).get("kind", "equity"))
         if not ch or ch.get("pct") is None:

@@ -24,3 +24,6 @@ Notes
 - Four corrected Phase 6 evidence-integrity browser workflows need focused retesting.
 - Live OpenAI validation deferred.
 - Intermittent test `test_phase6.py::test_supply_chain_identity_relationships_quant_graph` (fails ~1 in 4 runs under parallel execution; test isolation issue, not investigated in Phase 7).
+
+## Phase 8 (2026-12-03)
+Checkpoint reached; v1.0.0 blocked by 5 HIGH findings (docs/KNOWN_LIMITATIONS.md). Previous backlog items for security types, international risk and the flaky test are resolved/root-caused.

@@ -1,5 +1,8 @@
 # Changelog
 
+## Phase 8 — final checkpoint (2026-12-03) — accepted version unchanged (v0.5.1)
+- Verified-security-type portfolio eligibility; NYSE-venue gate for daily risk; archive/relationship evidence demotion; replacement-source index fix; price-alert invalid/discontinuity guard; AI release gate; mongod fd-exhaustion root cause of flaky tests + test DB cleanup; release, operating, limitations and licensing docs. See docs/PHASE8_COMPLETION_REPORT.md.
+
 ## Phase 7 — implemented, acceptance pending (2026-12-03) — accepted version unchanged (v0.5.1)
 - Rule-based daily/weekly briefings from stored data (source-linked, dated snapshots, limitations, history, filters, copy/Markdown); in-app alerts (watchlist news, price thresholds with crossing/reset, economic/filing events, research monitoring, system); shared `automation` cron job with lock, dedupe and status; Overview widget. No provider or AI requests. See docs/PHASE7_COMPLETION_REPORT.md.
 
