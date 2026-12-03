@@ -354,7 +354,7 @@ def test_documented_relationship_and_quant_integrity_on_source_removal():
     rel = run(lambda: S.get_rel(rid, owner=O))
     assert r["status"] == "evidence_review" and rel["sources"] == [] and rel["quantitative"][0]["needs_review"] and rel["quantitative"][0]["value"] == 30.0
     assert rel["history"][-1]["removed_sources"] == ["Annual report"]
-    assert err(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented"), owner=O)).status_code == 422
+    assert run(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d", status="documented"), owner=O))["status"] == "evidence_review"
     run(lambda: S.update_rel(rid, S.RelationshipIn(source_id=a, target_id=b, type="supplier_to_customer", description="d2", status="documented", sources=src), owner=O))
     assert run(lambda: S.get_rel(rid, owner=O))["status"] == "documented"
 
@@ -371,3 +371,20 @@ def test_entity_and_risk_editing_and_graph_source_filter():
     run(lambda: S.update_risk(rk, S.RiskIn(entity_id=a, category="geographic_concentration", description="v2", assessment="owner view"), owner=O))
     assert run(lambda: S.entity_rels(a, owner=O))["risks"][0]["description"] == "v2"
     assert err(lambda: S.update_risk(rk, S.RiskIn(entity_id=b, category="geographic_concentration", description="v3"), owner=O)).status_code == 422
+
+
+def test_suspended_relationship_propagates_to_research_and_markdown():
+    a, b = ent("private_company", "Prop A"), ent("private_company", "Prop B")
+    src = [S.SourceRef(ref_type="external", title="10-K note", classification="primary")]
+    rel = dict(source_id=a, target_id=b, type="supplier_to_customer", description="d")
+    rid = run(lambda: S.create_rel(S.RelationshipIn(**rel, status="documented", sources=src), owner=O))["id"]
+    pid = project()
+    ev = run(lambda: N.add_evidence(pid, N.EvidenceIn(ref_type="supply_relation", ref_id=rid, classification="secondary"), owner=O))["id"]
+    it = run(lambda: N.add_item(pid, N.ItemIn(section="thesis", text="B depends on A", nature="fact", evidence_ids=[ev]), owner=O))["id"]
+    run(lambda: S.update_rel(rid, S.RelationshipIn(**rel, status="documented", remove_sources=[0]), owner=O))
+    # editing the suspended relationship without a qualifying source keeps it suspended
+    assert run(lambda: S.update_rel(rid, S.RelationshipIn(**rel, status="documented"), owner=O))["status"] == "evidence_review"
+    data = run(lambda: N.get_project(pid, owner=O))
+    assert data["evidence"][0]["classification"] == "unverified" and next(i for i in data["items"] if i["id"] == it)["nature"] == "evidence_review"
+    out = run(lambda: N.create_output("company_note", pid, owner=O))["id"]
+    assert "Records requiring evidence review" in run(lambda: _md(out)) and "B depends on A" in run(lambda: _md(out))

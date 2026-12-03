@@ -439,6 +439,10 @@ async def to_markdown(o: dict) -> str:
     for s in o["sections"]:
         md += [f"## {s['heading']}", "", s["body"].strip() or "_(empty)_", ""]
     if o.get("project_id"):
+        sus = await db.research_items.find({"project_id": o["project_id"], "deleted_at": None, "nature": "evidence_review"}).to_list(200)
+        if sus:
+            md += ["## Records requiring evidence review", "", "_These statements are no longer supported by a primary or secondary source and must not be read as facts._", ""]
+            md += [f"- {i['text']} — {i.get('review_reason') or 'evidence review required'}" for i in sus] + [""]
         ev = await db.research_evidence.find({"project_id": o["project_id"], "deleted_at": None}).sort("created_at", 1).to_list(500)
         if ev:
             md += ["## Evidence register", ""]

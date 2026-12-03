@@ -131,3 +131,81 @@ The full list is in `.emergent/testing/reports/iteration_10`.
 3. Record a supply-chain relationship with a filing source.
 4. Export a Markdown document.
 5. Sync with **Save to GitHub**.
+
+
+---
+## Final targeted corrections (2026-12-03)
+
+**Status: v0.5.1 retained.** The Phase 6 evidence-integrity defects are corrected. Final acceptance is still blocked by two HIGH Phase 5 holdovers that the focused review found to be only partially fixed (see "Release blockers").
+
+### Corrections completed
+1. **Fact integrity** (`notebook.revalidate_facts`). When evidence is deleted or reclassified, every fact in the project with no remaining primary or secondary source is checked again:
+   - Its text is kept, it moves to the **evidence-review** status with a reason, and an activity entry is written.
+   - It is never turned into an assumption automatically.
+   - Restoring "fact" requires qualifying evidence on save (same validation as creation). Evidence-review status cannot be set by hand.
+   - Markdown exports list records under review in a separate section, "Records requiring evidence review".
+2. **Relationship integrity** (`supply.update_rel`)
+   - Edit can remove sources. If a documented relationship loses its last qualifying source, it becomes **evidence_review** with a reason, and it stays suspended until a qualifying source is added.
+   - Figures that cited a removed source are kept and flagged "requires review".
+   - Research evidence that cited the relationship as a secondary source is reclassified as unverified, and the dependent facts are checked again.
+3. **Portfolio eligibility:** generic `oth:` directory records are rejected (default deny).
+4. **Risk intervals:** daily risk now uses only returns between **adjacent verified NYSE sessions** from the existing `exchange_calendars` library. Gaps that can't be verified are excluded, and metrics are suppressed with an explicit note.
+5. **Editing:**
+   - Research records (Edit button).
+   - Supply entities: name and description, with duplicate checks enforced.
+   - Relationships: the creation form is reused, with checkboxes to remove sources.
+   - Risks: a new `PUT /supply/risks/{id}` route.
+   - Save and create buttons are disabled while a request is in progress.
+6. **Filing excerpts:** an excerpt must match the stored text exactly (`expected_text`) and the document version (`doc_version`, a SHA-256 prefix). A stale selection is rejected with "select again", and the selection resets when the page changes.
+7. **Graph:** it now applies the source-classification filter used by the tables.
+8. **Timestamps:** every logged change updates the project's `updated_at`.
+
+### Files modified
+- Backend: `api/routers/notebook.py`, `api/routers/supply.py`, `api/routers/filings.py`, `api/routers/research.py`, `research/analytics.py`
+- Tests: `tests/test_phase5_1.py`, `tests/test_phase6.py`
+- Frontend: `features/notebook/ProjectDetail.jsx`, `AddToResearch.jsx`, `ResearchWorkspacePage.jsx`, `OutputsPanel.jsx`, `features/supply/SupplyChainPage.jsx`, `features/filings/FilingsPage.jsx`
+
+### Verification
+- **Backend pytest: 127 passed, 0 failed.** These are deterministic fixtures on isolated pytest databases (mocked).
+- The new tests cover:
+  - Removing the last qualifying source, reclassifying it, and removing one source when another remains.
+  - The fact's text being preserved, and replacement-source restoration.
+  - Relationship suspension and flagged figures.
+  - Suspension propagating to research evidence and Markdown.
+  - `oth:` rejection and the `eq:` acceptance that is kept.
+  - Verified holiday gaps (Martin Luther King Jr. Day) versus an ambiguous missing session; ranges with no calendar return "unverifiable".
+  - Valid zero values on real sessions.
+  - Editing records, entities and risks.
+  - Stale and missing excerpt text being rejected.
+  - Graph source filtering and project timestamps.
+  - Earlier sandbox and AI-gate tests still pass.
+- **Focused browser review** (iteration 11), using the QA sandbox: four HIGH findings were fixed afterwards:
+  - Suspension now propagates to research evidence.
+  - Editing a suspended relationship keeps it suspended.
+  - A new figure cites the correct (newly added) source.
+  - Markdown flags suspended records.
+- **External requests:** SEC 0, OpenAI 0, others 0. **Spend: $0.**
+
+### Release blockers (not resolved)
+- **Non-US holdings:** the NYSE calendar is applied to every holding and benchmark. The planned fix is to suppress daily risk metrics unless every series is US-listed.
+- **Unknown Finnhub types:** these can still carry an `eq:` identifier from directory seeding. The planned fix is to require a verified security type (Common Stock, ADR or REIT) in the instrument master.
+
+### Other open findings from iteration 11 (noncritical)
+- Graph line style for evidence-review relationships.
+- Atomic concurrency for evidence edits.
+- Removed-source snapshots are kept only by title in history.
+- Selection offset uses the first match.
+- The copy button is not disabled while saving.
+- Duplicating a portfolio bypasses the eligibility check.
+- Index tuning.
+
+### Deferred (unchanged)
+- Live AI validation and funding.
+- 8-K exhibit browsing UI.
+- Automated relationship discovery.
+- Corporate Filings sidebar entry.
+- Linking supply chains to market data.
+- Linking notes from their own screens.
+- International exchange calendars (Phase 8).
+- Commercial supply chain datasets.
+- Advanced portfolio analytics.

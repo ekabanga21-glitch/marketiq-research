@@ -32,7 +32,7 @@ function Editor({ doc, onSaved }) {
       {secs.map((s, i) => (
         <label key={s.heading + i} className="block space-y-1"><span className="mq-eyebrow">{s.heading}</span>
           <Textarea value={s.body} onChange={(e) => setSecs(secs.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))} className="min-h-[70px] bg-mq-input text-xs" data-testid={`output-section-${i}`} /></label>))}
-      <p className="text-[10px] text-mq-muted">Markdown export appends the project's evidence register with source classifications.</p>
+      <p className="text-[10px] text-mq-muted">Markdown export appends the evidence register with current source classifications and lists any records suspended for evidence review.</p>
     </div>
   );
 }

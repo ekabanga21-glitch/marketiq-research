@@ -171,8 +171,9 @@ async def update_rel(rid: str, body: RelationshipIn, owner: dict = Depends(requi
             orphans.append({**x.model_dump(), "source_index": None, "needs_review": True, "label": "Cited source removed - requires review"})
         else:
             quant.append(x.model_copy(update={"source_index": shift(x.source_index)}) if x.source_index is not None else x)
-    auto_review = (body.status == "documented" and removed and not any(s["classification"] in ("primary", "secondary") for s in kept)
-                   and not body.sources)
+    new_ok = any((b.classification or "secondary") in ("primary", "secondary") and b.ref_type != "news_event" for b in body.sources)
+    auto_review = (body.status == "documented" and (removed or prev["status"] == "evidence_review")
+                   and not any(s["classification"] in ("primary", "secondary") for s in kept) and not new_ok)
     check = body.model_copy(update={"quantitative": quant, "sources": body.sources, "status": "unverified" if auto_review else body.status})
     d = await _validate_rel(check, kept)
     d["quantitative"] += orphans + [q for q in prev["quantitative"] if q.get("needs_review")]  # never silently discarded
@@ -182,6 +183,13 @@ async def update_rel(rid: str, body: RelationshipIn, owner: dict = Depends(requi
         d["review_reason"] = None
     hist = {"at": utcnow(), "status": prev["status"], "description": prev["description"], "removed_sources": [prev["sources"][i]["title"] for i in sorted(removed)]}
     await db.sc_relationships.update_one({"_id": prev["_id"]}, {"$set": {**d, "updated_at": utcnow()}, "$push": {"history": hist}})
+    if prev["status"] == "documented" and d["status"] != "documented":  # research evidence citing it as a secondary source no longer qualifies
+        from marketiq.api.routers.notebook import log, revalidate_facts
+        for pid in await db.research_evidence.distinct("project_id", {"ref_type": "supply_relation", "ref_id": rid, "classification": "secondary", "deleted_at": None}):
+            await db.research_evidence.update_many({"project_id": pid, "ref_type": "supply_relation", "ref_id": rid, "classification": "secondary"},
+                                                   {"$set": {"classification": "unverified", "updated_at": utcnow()}})
+            await log(pid, "evidence_updated", f"Supply relationship {prev['source_name']} -> {prev['target_name']} no longer documented; evidence reclassified unverified")
+            await revalidate_facts(pid, "a cited supply-chain relationship lost its documented status")
     return {"ok": True, "status": d["status"]}
 
 

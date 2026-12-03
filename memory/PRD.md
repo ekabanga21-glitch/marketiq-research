@@ -100,3 +100,6 @@ Portfolio eligibility allowlist (eq/oth equity, etf, idx index only); non-positi
 
 ## 2026-12-03 — Phase 6 implemented (acceptance pending, version 0.5.1)
 Routers notebook.py/filings.py/supply.py; frontend features/notebook, filings, supply. 121 tests. Live AI gated (RESEARCH_ASSISTANT_LIVE unset). Open: fact revalidation on evidence delete (HIGH), Phase5 'oth' eligibility + holiday gap (HIGH), MEDIUM list in docs/PHASE6_COMPLETION_REPORT.md.
+
+## 2026-12-03 — Phase 6 final corrections (version 0.5.1, acceptance pending)
+Done: revalidate_facts, rel evidence_review, oth: reject, XNYS sessions, edits, excerpt expected_text/doc_version, graph source filter. 127 tests. Blockers: non-US calendar for risk (suppress unless all US), eq: unknown security_type eligibility.

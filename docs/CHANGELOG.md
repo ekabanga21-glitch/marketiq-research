@@ -1,6 +1,7 @@
 # Changelog
 
 ## Phase 6 — implemented, acceptance pending (2026-12-03)
+- Final corrections: fact/relationship evidence-integrity suspension, `oth:` portfolio rejection, verified NYSE-session risk intervals, edit controls, excerpt validation, graph source filter, project timestamps.
 - Research Workspace (projects, labelled records, evidence library with server-side provenance and snapshots, activity, outputs + Markdown), Corporate Filings (on-demand SEC discovery/retrieval, sanitized reader, search), Supply Chain Intelligence (entities, evidence-gated relationships, risks, bounded graph), AI assistant infrastructure (mock-tested; live requests gated off).
 - See docs/PHASE6_COMPLETION_REPORT.md.
 
