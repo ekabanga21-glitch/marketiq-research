@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 6 — implemented, acceptance pending (2026-12-03)
+- Research Workspace (projects, labelled records, evidence library with server-side provenance and snapshots, activity, outputs + Markdown), Corporate Filings (on-demand SEC discovery/retrieval, sanitized reader, search), Supply Chain Intelligence (entities, evidence-gated relationships, risks, bounded graph), AI assistant infrastructure (mock-tested; live requests gated off).
+- See docs/PHASE6_COMPLETION_REPORT.md.
+
 ## 0.5.1 — Phase 5.1 corrective release, accepted (2026-12-02)
 - Security: preview QA identity no longer treated as owner; confined to an isolated sandbox database (preview only, rejected live).
 - Returns: shared price-series reader sorts, de-duplicates, drops invalid price levels and withholds history before unconfirmed split-like jumps (stored values never rewritten). AI endpoints blocked for the sandbox.

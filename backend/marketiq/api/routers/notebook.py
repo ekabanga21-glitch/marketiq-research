@@ -1,5 +1,6 @@
 """Phase 6 Research Workspace: projects, structured components, evidence library, activity, outputs, AI assistant (owner-only)."""
 import json
+import os
 import re
 from datetime import datetime
 from typing import Literal, Optional
@@ -485,26 +486,31 @@ SYSTEM = ("You are a financial research assistant inside a private research work
           "insufficient_evidence=true and list the missing information. Do not give buy/sell recommendations.")
 
 
-def validate_citations(out: dict, allowed: list[str]) -> dict:
-    ok, warnings = set(allowed), []
+def validate_citations(out: dict, allowed: list[str], source_classes: dict | None = None) -> dict:
+    """Statements citing anything not supplied are dropped entirely; facts must rest on a supplied primary/secondary source."""
+    ok, classes, warnings = set(allowed), source_classes or {}, []
     for key in ("factual_findings", "interpretation", "contradictory_evidence"):
         kept = []
         for s in out[key]:
             bad = [i for i in s["source_ids"] if i not in ok]
-            s["source_ids"] = [i for i in s["source_ids"] if i in ok]
-            if bad:
-                warnings.append(f"Removed citation(s) to sources that were not supplied: {', '.join(bad)} ({key}).")
-            if key == "factual_findings" and not any(i.startswith("E") for i in s["source_ids"]):
-                warnings.append(f"Dropped factual finding without a supplied source: {s['statement'][:120]}")
+            if bad or not s["source_ids"]:
+                warnings.append(f"Dropped {key.replace('_', ' ')} citing sources that were not supplied or none: {s['statement'][:120]}")
+                continue
+            if key == "factual_findings" and not any(classes.get(i) in ("primary", "secondary") for i in s["source_ids"]):
+                warnings.append(f"Dropped factual finding not supported by a primary or secondary source (assumptions/unverified claims are not facts): {s['statement'][:120]}")
                 continue
             kept.append(s)
         out[key] = kept
     return {"citation_warnings": warnings}
 
 
+LIVE_AUTHORIZED = os.environ.get("RESEARCH_ASSISTANT_LIVE") == "true"  # Phase 6: live AI requests are not authorized
+NOT_AUTHORIZED = "Live AI requests are not authorized in Phase 6 (awaiting owner authorization and API funding)."
+
+
 @router.get("/research/assistant/status")
 async def assistant_status(owner: dict = Depends(require_true_owner)):
-    ok, reason = await availability(db)
+    ok, reason = (await availability(db)) if LIVE_AUTHORIZED else (False, NOT_AUTHORIZED)
     return {"available": ok, "reason": reason, "label": "Awaiting live API validation - no live AI response has been verified yet.",
             "limits": {"max_sources": MAX_SOURCES, "max_notes": MAX_NOTES, "max_excerpt_chars": MAX_EXCERPT}}
 
@@ -521,7 +527,7 @@ async def assistant_run(pid: str, body: AssistantIn, engine: AIEngine) -> dict:
     except AIOutputInvalid as exc:
         raise HTTPException(502, str(exc))
     out = json.loads(json.dumps(doc["output"]))
-    val = validate_citations(out, ids)
+    val = validate_citations(out, ids, {x["source_id"]: x["classification"] for x in payload["sources"]})
     idmap = {x["source_id"]: x["evidence_id"] for x in payload["sources"]}
     r = await db.research_ai_drafts.insert_one({"project_id": pid, "task": body.task, "question": body.question, "output": out, "validation": val,
                                                "source_map": idmap, "status": "draft", "model": doc.get("model"), "created_at": utcnow()})
@@ -531,6 +537,8 @@ async def assistant_run(pid: str, body: AssistantIn, engine: AIEngine) -> dict:
 
 @router.post("/research/projects/{pid}/assistant")
 async def run_assistant(pid: str, body: AssistantIn, owner: dict = Depends(require_true_owner)):
+    if not LIVE_AUTHORIZED:
+        raise HTTPException(409, f"AI unavailable: {NOT_AUTHORIZED}")
     return await assistant_run(pid, body, AIEngine(db))
 
 

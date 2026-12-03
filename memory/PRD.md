@@ -97,3 +97,6 @@ Open blocker for v0.5.1: reject spot commodities (cmd:) as portfolio holdings/be
 
 ## 2026-12-02 — v0.5.1 accepted, Phase 5 COMPLETE
 Portfolio eligibility allowlist (eq/oth equity, etf, idx index only); non-positive stored prices block portfolio performance. 100 tests pass. Market cron registered. Wait for explicit Phase 6 authorization.
+
+## 2026-12-03 — Phase 6 implemented (acceptance pending, version 0.5.1)
+Routers notebook.py/filings.py/supply.py; frontend features/notebook, filings, supply. 121 tests. Live AI gated (RESEARCH_ASSISTANT_LIVE unset). Open: fact revalidation on evidence delete (HIGH), Phase5 'oth' eligibility + holiday gap (HIGH), MEDIUM list in docs/PHASE6_COMPLETION_REPORT.md.

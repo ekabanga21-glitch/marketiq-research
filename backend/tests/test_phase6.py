@@ -245,7 +245,7 @@ def test_ai_context_citations_draft_accept_mocked(monkeypatch):
     sent = fake.calls[0]["user"]
     assert "Fixture: Chipmaker X raises guidance" in sent and "UNTRUSTED" in sent.upper() and len(fake.calls) == 1
     assert [f["statement"] for f in res["output"]["factual_findings"]] == ["Guidance raised"]
-    assert res["output"]["interpretation"][0]["source_ids"] == ["E1"] and res["status"] == "draft" and res["validation"]["citation_warnings"]
+    assert res["output"]["interpretation"] == [] and res["status"] == "draft" and len(res["validation"]["citation_warnings"]) == 2
     assert run(lambda: N.accept_draft(pid, res["id"], N.AcceptIn(parts=["factual_findings"]), owner=O))["saved"] == 1
     item = [i for i in run(lambda: N.get_project(pid, owner=O))["items"] if i.get("ai_draft_id")][0]
     assert item["nature"] == "ai_generated" and item["evidence_ids"] == [eid]
@@ -297,3 +297,21 @@ def test_sandbox_blocked_from_external_and_ai(method, path):
 def test_phase6_endpoints_require_auth(path):
     from server import app
     assert TestClient(app).get(path).status_code == 401
+
+
+def test_fact_citing_only_assumption_dropped():
+    out = {"factual_findings": [{"statement": "x", "source_ids": ["E1"]}], "interpretation": [], "contradictory_evidence": []}
+    v = N.validate_citations(out, ["E1"], {"E1": "owner_assumption"})
+    assert out["factual_findings"] == [] and "not facts" in v["citation_warnings"][0]
+
+
+def test_live_assistant_not_authorized_in_phase6():
+    assert N.LIVE_AUTHORIZED is False
+    from server import app
+    from marketiq.auth.owner import require_true_owner
+    app.dependency_overrides[require_true_owner] = lambda: {"sandbox": False}
+    try:
+        r = TestClient(app).post("/api/research/projects/6b0000000000000000000001/assistant", json={"task": "summarize", "question": "x" * 10, "evidence_ids": ["6b0000000000000000000001"]})
+        assert r.status_code == 409 and "not authorized" in r.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()

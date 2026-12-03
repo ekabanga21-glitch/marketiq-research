@@ -29,10 +29,10 @@ export function AssistantPanel({ id, evidence, items, drafts, call }) {
         <Pick value={task} onChange={setTask} options={TASKS} testId="assistant-task" />
         <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Your research question" className="min-h-[40px] bg-mq-input text-xs md:col-span-2" data-testid="assistant-question" />
       </div>
-      <p className="mq-eyebrow">Sources sent to the assistant ({sel.length}/{max}) — nothing else from your database is shared</p>
+      <p className="mq-eyebrow">Sources sent to the assistant ({sel.length}/{max}) — only these selected sources are shared; no notes or other records</p>
       <div className="flex flex-wrap gap-1">{evidence.map((e) => <button type="button" key={e.id} onClick={() => toggle(e.id)} className={`rounded border px-1.5 py-0.5 text-[10px] ${sel.includes(e.id) ? "border-mq-accent text-mq-accent" : "border-mq-line text-mq-muted"}`} data-testid={`assistant-src-${e.id}`}>{e.title.slice(0, 40)}</button>)}</div>
       <Button size="sm" className="h-8 text-xs" disabled={!available || !sel.length || question.length < 5}
-        onClick={() => call(() => api.post(`/research/projects/${id}/assistant`, { task, question, evidence_ids: sel, item_ids: items.filter((i) => i.nature !== "ai_generated").slice(0, 10).map((i) => i.id) }))} data-testid="assistant-run">Run assistant</Button>
+        onClick={() => call(() => api.post(`/research/projects/${id}/assistant`, { task, question, evidence_ids: sel, item_ids: [] }))} data-testid="assistant-run">Run assistant</Button>
       {drafts.map((d) => (
         <div key={d.id} className="space-y-1 border-t border-mq-line pt-2" data-testid={`draft-${d.id}`}>
           <p className="mq-eyebrow">AI-generated draft · {d.task} · {d.status}</p>
